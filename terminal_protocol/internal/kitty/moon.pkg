@@ -1,3 +1,3 @@
 import {
-  "moonbitlang/async/io",
+  "moonbitlang/core/async/io",
 }

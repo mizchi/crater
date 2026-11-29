@@ -15,7 +15,7 @@ extern "js" fn js_read_binary_file(path : String) -> Bytes =
 ///|
 #cfg(not(target="js"))
 fn js_read_binary_file(_path : String) -> Bytes {
-  Bytes::new(0)
+  Bytes::make(0, b'\x00')
 }
 
 ///|

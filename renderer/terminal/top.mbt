@@ -77,7 +77,7 @@ pub fn render_to_kitty_with_css(
 }
 
 ///|
-pub async fn[T : @io.Writer] write_kitty_with_css(
+pub async fn[T : @io.TextWriter] write_kitty_with_css(
   writer : T,
   html : String,
   width : Int32,

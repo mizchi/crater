@@ -53,7 +53,7 @@ fn Browser::render_kitty(self : Browser) -> String {
 }
 
 ///|
-async fn[T : @io.Writer] Browser::write_kitty_output(
+async fn[T : @io.TextWriter] Browser::write_kitty_output(
   self : Browser,
   writer : T,
 ) -> Unit {

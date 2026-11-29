@@ -1,5 +1,5 @@
 import {
-  "moonbitlang/async/io",
+  "moonbitlang/core/async/io",
   "mizchi/crater-painter/paint/model" @paint_model,
   "mizchi/svg",
   "mizchi/crater-painter/paint/glyph",

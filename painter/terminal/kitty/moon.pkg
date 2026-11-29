@@ -3,11 +3,10 @@ import {
   "mizchi/crater-painter/paint/model" @paint_model,
   "mizchi/crater-painter/paint/raster",
   "mizchi/crater-terminal-protocol/kitty" @kitty_protocol,
-  "moonbitlang/async/io",
+  "moonbitlang/core/async/io",
 }
 
 import {
-  "mizchi/x/pipe",
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "moonbitlang/core/bench",
 } for "wbtest"

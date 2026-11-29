@@ -290,7 +290,7 @@ fn slotted_arg_of(
   for sub in compound.subclasses {
     match sub {
       @selector.SimpleSelector::PseudoElement(
-        @selector.PseudoElement::Slotted(args)
+        @selector.PseudoElement::Slotted(args),
       ) => return Some(args)
       _ => ()
     }

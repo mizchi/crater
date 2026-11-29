@@ -8,7 +8,6 @@ import {
   "moonbitlang/regexp@0.3.7",
   "mizchi/pixelmatch@0.6.2",
   "moonbitlang/x@0.5.7",
-  "moonbitlang/async@0.22.7",
   "mizchi/crater-dom@0.19.2",
   "mizchi/crater-layout@0.19.2",
   "mizchi/crater-webvitals@0.19.2",

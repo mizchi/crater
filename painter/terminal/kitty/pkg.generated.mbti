@@ -5,7 +5,7 @@ import {
   "mizchi/crater-painter/paint/model",
   "mizchi/crater-painter/paint/raster",
   "mizchi/svg",
-  "moonbitlang/async/io",
+  "moonbitlang/core/async/io",
 }
 
 // Values
@@ -33,11 +33,11 @@ pub fn to_kitty(@raster.Framebuffer, @raster.DynamicPalette) -> String
 
 pub fn to_kitty_with_cells(@raster.Framebuffer, @raster.DynamicPalette, Int32, Int32, image_id? : Int32, placement_id? : Int32) -> String
 
-pub async fn[T : @io.Writer] write_kitty(T, @raster.Framebuffer, @raster.DynamicPalette) -> Unit
+pub async fn[T : @io.TextWriter] write_kitty(T, @raster.Framebuffer, @raster.DynamicPalette) -> Unit
 
-pub async fn[T : @io.Writer] write_paint_node_to_kitty_scrolled(T, @model.PaintNode, Int32, Int32, Int32) -> Unit
+pub async fn[T : @io.TextWriter] write_paint_node_to_kitty_scrolled(T, @model.PaintNode, Int32, Int32, Int32) -> Unit
 
-pub async fn[T : @io.Writer] write_svg_to_kitty(T, @svg.Scene, Int32, Int32) -> Unit
+pub async fn[T : @io.TextWriter] write_svg_to_kitty(T, @svg.Scene, Int32, Int32) -> Unit
 
 // Errors
 

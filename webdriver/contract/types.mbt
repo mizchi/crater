@@ -182,7 +182,7 @@ pub(all) enum WebDriverCommand {
   GetElementAttribute(
     session_id~ : String,
     element_id~ : String,
-    name~ : String
+    name~ : String,
   )
   GetElementProperty(session_id~ : String, element_id~ : String, name~ : String)
   GetElementCssValue(session_id~ : String, element_id~ : String, name~ : String)

@@ -45,7 +45,7 @@ test "parse_terminal_image_cache_entry parses encoded variants" {
       "img_rgba:2:3:abcd",
     ) {
     Some(
-      @crater-terminal-image-cache.TerminalImageCacheEntry::RgbaBase64(entry)
+      @crater-terminal-image-cache.TerminalImageCacheEntry::RgbaBase64(entry),
     ) => {
       inspect(entry.width, content="2")
       inspect(entry.height, content="3")
@@ -93,7 +93,7 @@ test "RgbaCacheEntry decode_rgba_bytes decodes base64 payload" {
       "img_rgba:1:1:/wAA/w==",
     ) {
     Some(
-      @crater-terminal-image-cache.TerminalImageCacheEntry::RgbaBase64(entry)
+      @crater-terminal-image-cache.TerminalImageCacheEntry::RgbaBase64(entry),
     ) =>
       match entry.decode_rgba_bytes() {
         Some(rgba) => {

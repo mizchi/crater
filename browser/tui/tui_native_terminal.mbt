@@ -3,7 +3,7 @@
 
 ///|
 fn env_int_or(key : String, fallback : Int32) -> Int32 {
-  match @sys.get_env_var(key) {
+  match @env.get_env_vars().get(key) {
     Some(value) => @string.parse_int(value) catch { _ => fallback }
     None => fallback
   }

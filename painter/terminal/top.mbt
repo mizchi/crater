@@ -66,7 +66,7 @@ pub fn render_paint_node_to_kitty_scrolled(
 }
 
 ///|
-pub async fn[T : @io.Writer] write_paint_node_to_kitty_scrolled(
+pub async fn[T : @io.TextWriter] write_paint_node_to_kitty_scrolled(
   writer : T,
   node : PaintNode,
   width : Int32,

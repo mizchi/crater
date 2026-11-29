@@ -22,10 +22,17 @@ test "to_kitty splits large payload into multiple kitty chunks" {
 async test "write_kitty streams the same bytes as to_kitty" {
   let fb = @raster.Framebuffer::new(3, 2)
   let palette = @raster.DynamicPalette::new()
-  let (reader, writer) = @pipe.pipe()
-  defer reader.close()
-  write_kitty(writer, fb, palette)
-  writer.close()
-  let streamed = reader.read_all().text()
+  let (reader, writer) = @io.memory_pipe()
+  let mut streamed = ""
+  @async.with_task_group(group => {
+    group.spawn_bg(() => {
+      defer writer.close()
+      let text_writer = @io.Utf8Writer(writer)
+      write_kitty(text_writer, fb, palette)
+    })
+    defer reader.close()
+    let text_reader = @io.Utf8Reader(reader)
+    streamed = text_reader.read_all()
+  })
   assert_eq(streamed, to_kitty(fb, palette))
 }

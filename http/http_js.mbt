@@ -205,7 +205,7 @@ pub async fn fetch(
   let prepared = prepare_fetch_options(url, options)
   let headers_json = headers_to_json(prepared.headers)
   let body_json = body_to_json(prepared.body)
-  let controller = @js_async.AbortController::new()
+  let controller = @js_async.AbortController::AbortController()
   let promise = js_fetch_internal(
     url,
     prepared.http_method,

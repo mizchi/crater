@@ -2,7 +2,7 @@
 package "mizchi/crater-renderer/terminal"
 
 import {
-  "moonbitlang/async/io",
+  "moonbitlang/core/async/io",
 }
 
 // Values
@@ -16,7 +16,7 @@ pub fn render_to_sixel_with_scroll(String, Int32, Int32, Int32) -> String
 
 pub fn render_to_sixel_with_styles(String, Int32, Int32) -> String
 
-pub async fn[T : @io.Writer] write_kitty_with_css(T, String, Int32, Int32, Int32, Array[String]) -> Unit
+pub async fn[T : @io.TextWriter] write_kitty_with_css(T, String, Int32, Int32, Int32, Array[String]) -> Unit
 
 // Errors
 

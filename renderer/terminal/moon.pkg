@@ -1,5 +1,5 @@
 import {
-  "moonbitlang/async/io",
+  "moonbitlang/core/async/io",
   "mizchi/css",
   "mizchi/crater-painter/paint/node_bridge" @paint_node,
   "mizchi/crater-painter/terminal/kitty",

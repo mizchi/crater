@@ -7,7 +7,7 @@ import {
   "mizchi/crater-browser-http/cookie_jar",
   "mizchi/crater-browser-runtime",
   "mizchi/crater-dom/dom",
-  "moonbitlang/async/io",
+  "moonbitlang/core/async/io",
 }
 
 // Values
@@ -69,7 +69,7 @@ pub fn Browser::set_request_sandbox(Self, @crater-browser-http.RequestSandbox) -
 pub fn Browser::tick_js(Self) -> Bool
 pub fn Browser::toggle_dark_mode(Self) -> Unit
 pub fn Browser::toggle_selection_mode(Self) -> Bool
-pub async fn[T : @io.Writer] Browser::write_output(Self, OutputMode, T) -> Unit
+pub async fn[T : @io.TextWriter] Browser::write_output(Self, OutputMode, T) -> Unit
 
 pub(all) enum OutputMode {
   Sixel

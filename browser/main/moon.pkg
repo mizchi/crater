@@ -3,9 +3,19 @@ import {
   "mizchi/crater-browser/font_provider",
   "mizchi/crater-browser/shell",
   "mizchi/crater-browser/tui",
-  "mizchi/x/stdio",
-  "moonbitlang/async",
 }
+
+#cfg(target="js")
+import {
+  "moonbitlang/core/async/io",
+}
+
+#cfg(target="native")
+import {
+  "moonbitlang/core/async/stdio",
+}
+
+warnings = "-67"
 
 supported_targets = "js+native"
 

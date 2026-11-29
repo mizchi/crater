@@ -1,6 +1,6 @@
 import {
   "moonbitlang/core/json",
-  "moonbitlang/async/io",
+  "moonbitlang/core/async/io",
   "mizchi/crater-renderer/renderer",
   "mizchi/crater-renderer/vrt",
   "mizchi/crater-core/node",
@@ -33,7 +33,7 @@ import {
 }
 
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "mizchi/crater-dom/css/responsive",
 } for "wbtest"
 

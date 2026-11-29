@@ -15,7 +15,7 @@ pub fn Browser::render_output(self : Browser, mode : OutputMode) -> String {
 }
 
 ///|
-pub async fn[T : @io.Writer] Browser::write_output(
+pub async fn[T : @io.TextWriter] Browser::write_output(
   self : Browser,
   mode : OutputMode,
   writer : T,

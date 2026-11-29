@@ -61,7 +61,7 @@ pub fn read_key_with_timeout(timeout_ms : Int32) -> String {
 pub async fn read_line(prompt : String) -> String {
   cleanup_stdin()
   print_raw(prompt)
-  match @stdio.stdin.read_until("\n") {
+  match @stdio.stdin.text.read_line(include_newline=false) {
     Some(line) => trim_line_endings(line)
     None => ""
   }

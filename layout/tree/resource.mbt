@@ -118,7 +118,7 @@ pub fn ResourceRegistry::mark_pending(
   rid : ResourceId,
 ) -> Unit {
   let ResourceId(id) = rid
-  self.pending.add(id)
+  self.pending.insert(id)
 }
 
 ///|

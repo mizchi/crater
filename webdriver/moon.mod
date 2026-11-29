@@ -19,7 +19,6 @@ import {
   "mizchi/js@0.13.0",
   "mizchi/js_core@0.13.0",
   "mizchi/js_deno@0.13.0",
-  "moonbitlang/async@0.22.7",
 }
 
 readme = "README.md"

@@ -7,7 +7,6 @@ import {
   "mizchi/crater-dom@0.19.2",
   "mizchi/v8@0.3.0",
   // Keep external dependency floors explicit in this standalone workspace.
-  "moonbitlang/async@0.22.7",
   "moonbitlang/x@0.5.7",
 }
 

@@ -222,17 +222,83 @@ async fn safe_navigate(browser : @shell.Browser, url : String) -> Unit {
 }
 
 ///|
+#cfg(target="js")
+extern "js" fn js_write_stdout(s : String) -> Unit =
+  #| (s) => {
+  #|   if (typeof process !== 'undefined' && process.stdout) {
+  #|     process.stdout.write(s);
+  #|   }
+  #| }
+
+///|
+#cfg(target="js")
+extern "js" fn js_write_stderr(s : String) -> Unit =
+  #| (s) => {
+  #|   if (typeof process !== 'undefined' && process.stderr) {
+  #|     process.stderr.write(s);
+  #|   }
+  #| }
+
+///|
+#cfg(target="js")
+struct JsStdoutTextWriter {}
+
+///|
+#cfg(target="js")
+impl @io.TextWriter for JsStdoutTextWriter with fn write(_self, s) {
+  js_write_stdout(s.to_owned())
+}
+
+///|
+#cfg(target="js")
+impl @io.TextWriter for JsStdoutTextWriter with fn write_json(_self, j) {
+  js_write_stdout(j.stringify())
+}
+
+///|
+#cfg(target="js")
 async fn write_stdout_io(s : String) -> Unit {
-  @stdio.stdout.write(s) catch {
+  js_write_stdout(s)
+}
+
+///|
+#cfg(target="js")
+async fn write_stderr_io(s : String) -> Unit {
+  js_write_stderr(s)
+}
+
+///|
+#cfg(target="js")
+async fn write_browser_output_stdout(
+  browser : @shell.Browser,
+  mode : @shell.OutputMode,
+) -> Unit {
+  browser.write_output(mode, JsStdoutTextWriter::{ })
+}
+
+///|
+#cfg(target="native")
+async fn write_stdout_io(s : String) -> Unit {
+  @stdio.stdout.text.write(s) catch {
     _ => ()
   }
 }
 
 ///|
+#cfg(target="native")
 async fn write_stderr_io(s : String) -> Unit {
-  @stdio.stderr.write(s) catch {
+  @stdio.stderr.text.write(s) catch {
     _ => ()
   }
+}
+
+///|
+#cfg(target="native")
+async fn write_browser_output_stdout(
+  browser : @shell.Browser,
+  mode : @shell.OutputMode,
+) -> Unit {
+  browser.write_output(mode, @stdio.stdout.text)
 }
 
 ///|
@@ -379,7 +445,7 @@ async fn render_page(
       }
       @shell.OutputMode::Kitty => {
         write_stdout_io(@tui.clear_screen())
-        browser.write_output(@shell.OutputMode::Kitty, @stdio.stdout)
+        write_browser_output_stdout(browser, @shell.OutputMode::Kitty)
         println("")
         println(
           @tui.format_status_bar(

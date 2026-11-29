@@ -19,7 +19,7 @@ fn BlockedSources::new() -> BlockedSources {
 
 ///|
 fn BlockedSources::block(self : BlockedSources, source : TaskSource) -> Unit {
-  self.sources.add(source)
+  self.sources.insert(source)
 }
 
 ///|
@@ -234,7 +234,7 @@ pub fn Scheduler::complete(
       match result {
         Success(new_tasks~) => {
           task.mark_completed()
-          self.completed_ids.add(id)
+          self.completed_ids.insert(id)
 
           // Blocking 制約を解除
           self.release_blocks(task)
