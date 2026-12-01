@@ -26,6 +26,8 @@ import {
 
 warnings = "-unused_package"
 
+pkgtype(kind: "foreign_library")
+
 options(
   link: {
     "js": {
@@ -34,11 +36,8 @@ options(
         "renderHtmlToJson",
         "renderHtmlToPaintTree",
         "renderHtmlToImagePngBase64",
-        "renderHtmlToImageRgba",
         "renderTextToImagePngBase64",
-        "renderHtmlViaWebBackendRgba",
         "renderHtmlViaWebBackendPngBase64",
-        "setFontProviderFromBytes",
         "renderHtmlToSixel",
         "renderHtmlToSixelWithStyles",
         "createTree",

@@ -5,7 +5,7 @@ version = "0.19.2"
 import {
   "mizchi/crater-browser-runtime@0.19.2",
   "mizchi/crater-dom@0.19.2",
-  "mizchi/v8@0.3.0",
+  "mizchi/v8@0.3.1",
   // Keep external dependency floors explicit in this standalone workspace.
   "moonbitlang/x@0.5.7",
 }

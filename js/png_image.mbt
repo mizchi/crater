@@ -143,6 +143,16 @@ pub fn renderHtmlToImageRgba(
 }
 
 ///|
+#export_name("renderHtmlToImageRgba")
+pub fn export_render_image_rgba(
+  html : String,
+  width : Int32,
+  height : Int32,
+) -> FixedArray[Int32] {
+  FixedArray::from_array(renderHtmlToImageRgba(html, width, height)[:])
+}
+
+///|
 /// Render text to a base64-encoded PNG using the built-in 5x7 bitmap font
 /// (black on white) via the gfx software backend. `scale` is the pixel size
 /// of each font cell.
@@ -176,6 +186,12 @@ pub fn setFontProviderFromBytes(data : Array[Int32]) -> Bool {
 }
 
 ///|
+#export_name("setFontProviderFromBytes")
+pub fn export_set_font_provider_from_bytes(data : FixedArray[Int32]) -> Bool {
+  setFontProviderFromBytes(data.iter().to_array())
+}
+
+///|
 /// Render HTML to a flat RGBA pixel buffer by driving crater's assembler
 /// onto the gfx **web** backend (WebGPU/WebGL stub driver + the JS runtime
 /// at globalThis.__craterGfxWeb). This is the same path a real WebGPU
@@ -195,6 +211,16 @@ pub fn renderHtmlViaWebBackendRgba(
     _ => ()
   }
   @gfx_web.web_backend_read_pixels()
+}
+
+///|
+#export_name("renderHtmlViaWebBackendRgba")
+pub fn export_render_web_backend_rgba(
+  html : String,
+  width : Int32,
+  height : Int32,
+) -> FixedArray[Int32] {
+  FixedArray::from_array(renderHtmlViaWebBackendRgba(html, width, height)[:])
 }
 
 ///|

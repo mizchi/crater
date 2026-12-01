@@ -816,7 +816,7 @@ fn build_fixture_from_json(input : String) -> Result[String, String] {
 
 ///|
 fn main {
-  let args = @deno.deno().args()
+  let args = @env.args()[2:]
   if args.length() == 0 {
     println("")
     return
@@ -825,7 +825,7 @@ fn main {
     Ok(url) => println(url)
     Err(message) => {
       println(message)
-      @deno.deno().exit(code=1)
+      @env.exit(1)
     }
   }
 }

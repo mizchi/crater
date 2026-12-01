@@ -737,7 +737,7 @@ impl @js.JsRuntime for V8JsRuntime with fn execute(
           }
           Err(e) =>
             raise @js.JsError::execution_error(
-              "mock DOM init failed: " + e.to_string(),
+              "mock DOM init failed: " + Show::to_string(e),
             )
         }
       None => ()
@@ -752,7 +752,7 @@ impl @js.JsRuntime for V8JsRuntime with fn execute(
       let init_code = @js.create_dom_init_code(dom)
       match rt.eval_string(init_code) {
         Ok(_) => ()
-        Err(e) => println("[V8 initCode error] " + e.to_string())
+        Err(e) => println("[V8 initCode error] " + Show::to_string(e))
       }
       populate_id_map(dom, self.id_map)
       self.dom_synced = true
@@ -803,7 +803,7 @@ impl @js.JsRuntime for V8JsRuntime with fn execute(
       }
     Err(v8_err) => {
       let logs = collect_logs(rt)
-      @js.JsResult::new(v8_err.to_string(), logs, false)
+      @js.JsResult::new(Show::to_string(v8_err), logs, false)
     }
   }
 }
