@@ -1,6 +1,6 @@
 name = "mizchi/crater"
 
-version = "0.19.2"
+version = "0.19.3"
 
 import {
   "mizchi/css@0.8.2",
@@ -8,11 +8,11 @@ import {
   "moonbitlang/regexp@0.3.7",
   "mizchi/pixelmatch@0.6.2",
   "moonbitlang/x@0.5.9",
-  "mizchi/crater-dom@0.19.2",
-  "mizchi/crater-layout@0.19.2",
-  "mizchi/crater-webvitals@0.19.2",
-  "mizchi/crater-painter@0.19.2",
-  "mizchi/crater-renderer@0.19.2",
+  "mizchi/crater-dom@0.19.3",
+  "mizchi/crater-layout@0.19.3",
+  "mizchi/crater-webvitals@0.19.3",
+  "mizchi/crater-painter@0.19.3",
+  "mizchi/crater-renderer@0.19.3",
 }
 
 readme = "README.mbt.md"

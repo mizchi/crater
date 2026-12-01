@@ -1,9 +1,9 @@
 name = "mizchi/crater-browser-runtime"
 
-version = "0.19.2"
+version = "0.19.3"
 
 import {
-  "mizchi/crater-dom@0.19.2",
+  "mizchi/crater-dom@0.19.3",
 }
 
 repository = "https://github.com/mizchi/crater"

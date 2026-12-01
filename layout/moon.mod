@@ -1,12 +1,12 @@
 name = "mizchi/crater-layout"
 
-version = "0.19.2"
+version = "0.19.3"
 
 description = "Layout kernel for crater CSS layout engine"
 
 import {
   "mizchi/css@0.8.2",
-  "mizchi/crater-core@0.19.2",
+  "mizchi/crater-core@0.19.3",
   "mizchi/layout@0.2.2",
 }
 

@@ -1,9 +1,9 @@
 name = "mizchi/crater-tools"
 
-version = "0.19.2"
+version = "0.19.3"
 
 import {
-  "mizchi/crater-webdriver-bidi@0.19.2",
+  "mizchi/crater-webdriver-bidi@0.19.3",
   "mizchi/js@0.13.1",
   "mizchi/js_deno@0.13.1",
 }

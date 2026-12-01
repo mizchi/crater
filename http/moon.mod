@@ -1,6 +1,6 @@
 name = "mizchi/crater-browser-http"
 
-version = "0.19.2"
+version = "0.19.3"
 
 import {
 }

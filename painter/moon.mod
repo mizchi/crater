@@ -1,6 +1,6 @@
 name = "mizchi/crater-painter"
 
-version = "0.19.2"
+version = "0.19.3"
 
 import {
   "mizchi/css@0.8.2",
@@ -8,8 +8,8 @@ import {
   "mizchi/pixelmatch@0.6.2",
   "moonbitlang/regexp@0.3.7",
   "moonbitlang/x@0.5.9",
-  "mizchi/crater-core@0.19.2",
-  "mizchi/crater-terminal-protocol@0.19.2",
+  "mizchi/crater-core@0.19.3",
+  "mizchi/crater-terminal-protocol@0.19.3",
   "mizchi/font@0.8.0",
   "mizchi/svg@0.2.3",
 }
