@@ -142,17 +142,18 @@ test.describe("Browser user scenarios", () => {
             const save = document.getElementById('save');
             const status = document.getElementById('status');
             const badge = document.getElementById('badge');
+            const acknowledged = new Promise(resolve => { window.acknowledgeSave = resolve; });
             save.addEventListener('click', () => {
               save.disabled = true;
               status.textContent = 'Saving...';
-              setTimeout(() => {
+              acknowledged.then(() => setTimeout(() => {
                 requestAnimationFrame(() => {
                   status.textContent = 'Saved';
                   badge.hidden = false;
                   badge.textContent = 'Synced';
                   save.disabled = false;
                 });
-              }, 20);
+              }, 20));
             });
           </script>
         </body>
@@ -161,6 +162,7 @@ test.describe("Browser user scenarios", () => {
 
     await page.click("#save");
     await page.waitForText("#status", "Saving...");
+    await page.evaluate("window.acknowledgeSave()");
     await page.waitForText("#status", "Saved", { timeout: 2000 });
     await expect(page.textContent("#badge")).resolves.toBe("Synced");
   });

@@ -15,6 +15,11 @@ describe("prepareHtmlContent", () => {
     expect(html).not.toContain("url('/fonts/Ahem.ttf')");
   });
 
+  it("embeds the support images used by standalone XHTML documents", () => {
+    const html = prepareHtmlContent("wpt/css/css-flexbox/flexbox-whitespace-handling-001b.xhtml");
+    expect(html.match(/<img src="data:image\/png;base64,/g)).toHaveLength(2);
+  });
+
   it("inlines Ahem imports inside style blocks", () => {
     const html = prepareHtmlContent(
       path.join(process.cwd(), "wpt/css/css-flexbox/flex-container-min-content-001.html"),

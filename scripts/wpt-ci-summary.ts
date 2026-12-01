@@ -6,6 +6,7 @@ import path from "path";
 export interface WptCompatShardReport {
   schemaVersion: 1;
   suite: string;
+  backend?: string;
   target: string;
   passed: number;
   failed: number;
@@ -153,6 +154,7 @@ function maybeReport(value: unknown): WptCompatShardReport | null {
   return {
     schemaVersion: 1,
     suite: row.suite,
+    ...(typeof row.backend === "string" ? { backend: row.backend } : {}),
     target: row.target,
     passed,
     failed,
@@ -268,7 +270,7 @@ export function renderMarkdownSummary(summary: AggregatedSummary, baseline?: Css
 
   for (const row of summary.rows) {
     lines.push(
-      `| ${row.suite} | ${row.target} | ${row.passed} | ${row.failed} | ${row.errors} | ${row.total} | ${formatPercent(row.passRate)} |`
+      `| ${row.suite} | ${row.target}${row.backend ? " (" + row.backend + ")" : ""} | ${row.passed} | ${row.failed} | ${row.errors} | ${row.total} | ${formatPercent(row.passRate)} |`
     );
   }
 
@@ -300,7 +302,9 @@ export function renderMarkdownSummary(summary: AggregatedSummary, baseline?: Css
   lines.push("");
 
   const cssTotals = summary.bySuite["wpt-css"];
-  if (baseline && cssTotals) {
+  if (baseline && cssTotals && cssTotals.total !== baseline.total) {
+    lines.push(`CSS baseline covers ${baseline.total} cases. This report covers ${cssTotals.total}.`, "");
+  } else if (baseline && cssTotals) {
     const baselineRate = baseline.total > 0 ? baseline.passed / baseline.total : 0;
     lines.push("## Baseline delta (wpt-css)");
     lines.push("");

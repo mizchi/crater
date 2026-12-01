@@ -435,6 +435,17 @@ fn TreeBuilder::handle_in_body_start_tag(
       let elem = create_element(tag, attrs)
       self.insert_element(elem)
     }
+    "rb" | "rtc" | "rt" | "rp" => {
+      if self.has_element_in_scope("ruby") {
+        self.flush_pending_text()
+        if tag == "rt" || tag == "rp" {
+          self.generate_implied_end_tags_except("rtc")
+        } else {
+          self.generate_implied_end_tags()
+        }
+      }
+      self.insert_element(create_element(tag, attrs))
+    }
     "caption"
     | "col"
     | "colgroup"

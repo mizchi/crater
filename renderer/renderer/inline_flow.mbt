@@ -424,7 +424,9 @@ fn trim_boundary_collapsible_whitespace_for_inline_context(
     @html.Node::Text(t) => t
     _ => return ""
   }
-  if text.is_empty() || is_whitespace_only_text(text) {
+  if parent_style.white_space is (@style.Pre | @style.PreWrap) ||
+    text.is_empty() ||
+    is_whitespace_only_text(text) {
     return text
   }
   let prev_is_br = match index > 0 {

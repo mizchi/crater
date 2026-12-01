@@ -3,6 +3,7 @@ package "mizchi/crater-painter/paint/raster"
 
 import {
   "mizchi/crater-painter/paint/model",
+  "mizchi/css/values",
   "mizchi/svg",
 }
 
@@ -23,7 +24,7 @@ pub fn get_depth_color(Int32) -> Color
 
 pub fn is_font_supported(Char) -> Bool
 
-pub fn render_paint_node_to_framebuffer(@model.PaintNode, Framebuffer, DynamicPalette) -> Unit
+pub fn render_paint_node_to_framebuffer(@model.PaintNode, Framebuffer, DynamicPalette, document_background? : @values.Color) -> Unit
 
 pub fn render_paint_node_to_framebuffer_scrolled(@model.PaintNode, Framebuffer, DynamicPalette, Int32) -> Unit
 

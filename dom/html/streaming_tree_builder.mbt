@@ -503,6 +503,17 @@ fn StreamingTreeBuilder::stb_handle_in_body(
     Token::Characters(s) => self.insert_characters(s)
     Token::Comment(_) => ()
     Token::Doctype(_) => ()
+    Token::StartTag("rb" | "rtc" | "rt" | "rp" as tag, attrs, _) => {
+      if self.has_element_in_scope("ruby") {
+        self.flush_pending_text()
+        if tag == "rt" || tag == "rp" {
+          self.generate_implied_end_tags_except("rtc")
+        } else {
+          self.generate_implied_end_tags()
+        }
+      }
+      self.insert_element(stb_create_element(tag, attrs))
+    }
     Token::StartTag(tag, attrs, self_closing) =>
       // Simplified: just create elements
       if stb_is_void_element(tag) || self_closing {

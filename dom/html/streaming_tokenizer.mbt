@@ -326,6 +326,19 @@ fn StreamingTokenizer::parse_end_tag_with_str(
 }
 
 ///|
+fn StreamingTokenizer::has_tag_end(
+  self : StreamingTokenizer,
+  s : String,
+) -> Bool {
+  for i = self.pos + 1; i < s.length(); i = i + 1 {
+    if s[i].to_int().unsafe_to_char() == '>' {
+      return true
+    }
+  }
+  false
+}
+
+///|
 /// Get the next token, or None if more data is needed
 pub fn StreamingTokenizer::next_token(self : StreamingTokenizer) -> Token? {
   // Get cached string once for this token
@@ -361,7 +374,7 @@ pub fn StreamingTokenizer::next_token(self : StreamingTokenizer) -> Token? {
     } else if self.pos + 1 < slen &&
       s[self.pos + 1].to_int().unsafe_to_char() == '/' {
       // End tag
-      if self.pos + 2 >= slen && !self.finished {
+      if !self.finished && !self.has_tag_end(s) {
         return None
       }
       self.pos += 2 // Skip </
@@ -370,15 +383,7 @@ pub fn StreamingTokenizer::next_token(self : StreamingTokenizer) -> Token? {
     } else if self.pos + 1 < slen {
       let next_c = s[self.pos + 1].to_int().unsafe_to_char()
       if stok_is_ascii_alpha(next_c) {
-        // Need to ensure we have the complete tag
-        let mut found_end = false
-        for i = self.pos; i < slen; i = i + 1 {
-          if s[i].to_int().unsafe_to_char() == '>' {
-            found_end = true
-            break
-          }
-        }
-        if !found_end && !self.finished {
+        if !self.finished && !self.has_tag_end(s) {
           return None
         }
         self.pos += 1 // Skip <

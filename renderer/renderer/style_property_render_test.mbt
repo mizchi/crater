@@ -125,3 +125,17 @@ test "stylesheet border longhand overrides shorthand in source order" {
   inspect(d.border.right, content="10")
   inspect(d.width, content="310")
 }
+
+///|
+test "a later solid border uses the previously declared side widths" {
+  let html =
+    #|<style>
+    #|body { margin: 0; }
+    #|.box { position: absolute; width: 300px; height: 200px; border-width: 50px 0 8px 12px; }
+    #|</style>
+    #|<div class="box" style="color: blue; border-style: solid"></div>
+  let layout = @renderer.render(html, @renderer.RenderContext::default())
+  let box = layout.children[0]
+  inspect(box.width, content="312")
+  inspect(box.height, content="258")
+}

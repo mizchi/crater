@@ -1,5 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   collectBenchmarks,
@@ -69,4 +74,30 @@ test("formatMicros switches to milliseconds past 1000 µs", () => {
   assert.equal(formatMicros(41.5), "41.50 µs");
   assert.equal(formatMicros(999.994), "999.99 µs");
   assert.equal(formatMicros(41226.62), "41.23 ms");
+});
+
+test("A/B runner measures RC1 and older bundles in the same sweep", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "crater-ab-bench-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const orderLog = join(root, "order");
+  for (const mode of ["range", "json"]) {
+    const dir = join(root, mode);
+    mkdirSync(dir);
+    writeFileSync(join(dir, "__internal_test_info.json"), JSON.stringify({
+      with_bench_args_tests: { "render.mbt": [{ index: 3, name: "render" }] },
+    }));
+    const expected = mode === "range" ? "render.mbt:3-4" : JSON.stringify({
+      package: "mizchi/crater-benchmarks", file_and_index: [["render.mbt", [{ start: 3, end: 4 }]]],
+    });
+    writeFileSync(join(dir, "crater-benchmarks.internal_test.js"),
+      `if (process.argv[2] === ${JSON.stringify(expected)}) {
+        require("node:fs").appendFileSync(${JSON.stringify(orderLog)}, "${mode} ");
+        console.log(${JSON.stringify(benchLine("render", 42))});
+      }`);
+  }
+  const script = new URL("../scripts/ab-bench.mjs", import.meta.url);
+  const output = execFileSync(process.execPath, [fileURLToPath(script),
+    "--before", join(root, "json"), "--after", join(root, "range"), "--reps", "2"], { encoding: "utf8" });
+  assert.match(output, /42\.00 µs/);
+  assert.equal(readFileSync(orderLog, "utf8").trim(), "json range range json");
 });

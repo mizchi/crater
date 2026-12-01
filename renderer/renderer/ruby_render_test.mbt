@@ -2,6 +2,18 @@
 // Ruby layout renderer regression tests split from render_test.mbt.
 
 ///|
+test "ruby fallback parentheses require an explicit display override" {
+  let fragment = "<ruby>漢<rp>(</rp><rt>かん</rt><rp>)</rp></ruby>"
+  let ctx = @renderer.RenderContext::default()
+  let (_, hidden) = @renderer.render_to_node_and_layout(fragment, ctx)
+  let (_, visible) = @renderer.render_to_node_and_layout(
+    "<style>rp {display:inline}</style>" + fragment,
+    ctx,
+  )
+  assert_true(hidden.children[0].width < visible.children[0].width)
+}
+
+///|
 test "rt_ua_default_font_size_is_half_of_parent" {
   let html_str =
     #|<!DOCTYPE html>
@@ -14,6 +26,17 @@ test "rt_ua_default_font_size_is_half_of_parent" {
   let rt = ruby.children[0]
   inspect(ruby.style.font_size, content="16")
   inspect(rt.style.font_size, content="8")
+}
+
+///|
+test "ruby halves only direct annotation font sizes" {
+  let html = "<div style='font-size:20px'><rt>A</rt><ruby><rtc><rt>B</rt></rtc><rt>C</rt></ruby></div>"
+  let root = @renderer.render_to_node(html, @renderer.RenderContext::default())
+  let container = root.children[0]
+  let ruby = container.children[1]
+  inspect(container.children[0].style.font_size, content="20")
+  inspect(ruby.children[0].children[0].style.font_size, content="20")
+  inspect(ruby.children[1].style.font_size, content="10")
 }
 
 ///|

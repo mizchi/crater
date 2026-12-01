@@ -217,3 +217,28 @@ test "streaming_parser/table with CJK text" {
     ),
   )
 }
+
+///|
+test "ruby bases and annotations close implicitly within ruby scope" {
+  let markup = "<body><ruby><rb/>日<rb>本<rtc><rt>に<rt>ほん<rtc><rp>(<rt>J<rp>)</ruby><div><rt>A<rt>B</div></body>"
+  let expected = "<html><head></head><body><ruby><rb>日</rb><rb>本</rb><rtc><rt>に</rt><rt>ほん</rt></rtc><rtc><rp>(</rp><rt>J</rt><rp>)</rp></rtc></ruby><div><rt>A<rt>B</rt></rt></div></body></html>"
+  fn serialize(elem : @html.Element) -> String {
+    let buf = StringBuilder()
+    buf.write_string("<" + elem.tag + ">")
+    for child in elem.children {
+      match child {
+        @html.Node::Text(s) => buf.write_string(s)
+        @html.Node::Element(e) => buf.write_string(serialize(e))
+      }
+    }
+    buf.write_string("</" + elem.tag + ">")
+    buf.to_string()
+  }
+  assert_eq(serialize(@html.parse_document(markup).root), expected)
+  for chunk in [1, 7, 1024] {
+    assert_eq(
+      serialize(@html.parse_document_streaming(markup, chunk).root),
+      expected,
+    )
+  }
+}

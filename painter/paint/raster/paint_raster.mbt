@@ -83,10 +83,11 @@ pub fn render_paint_node_to_framebuffer(
   node : @paint_model.PaintNode,
   fb : Framebuffer,
   palette : DynamicPalette,
+  document_background~ : @types.Color = @types.Color::transparent(),
 ) -> Unit {
   // Sort by stacking order (z-index) for correct rendering
   let sorted_node = @paint_traversal.sort_tree_by_stacking_order(node)
-  fill_canvas_background(fb, palette, sorted_node)
+  fill_canvas_background(fb, palette, sorted_node, document_background~)
   // Render the tree
   render_paint_node(fb, palette, sorted_node, 0.0, 0.0)
 }

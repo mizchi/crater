@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-04-14T16:39:40.745Z",
+  "updatedAt": "2026-12-01T18:21:40.324Z",
   "config": {
     "viewport": {
       "width": 800,
@@ -10,9 +10,9 @@
     "defaultMaxDiffRatio": 0.15
   },
   "summary": {
-    "total": 284,
-    "passed": 281,
-    "failed": 3
+    "total": 291,
+    "passed": 285,
+    "failed": 6
   },
   "tests": {
     "css-flexbox/align-baseline.html": {
@@ -1149,6 +1149,34 @@
     },
     "css-sizing/fit-content-max-inline-size.tentative.html": {
       "diffRatio": 0,
+      "status": "pass"
+    },
+    "css-images/gradients-with-border.html": {
+      "diffRatio": 0.03605625,
+      "status": "pass"
+    },
+    "css-images/linear-gradient-body-sibling-index.html": {
+      "diffRatio": 0.5069958333333333,
+      "status": "fail"
+    },
+    "filter-effects/backdrop-filter-backdrop-root-clip-path-2.html": {
+      "diffRatio": 0.08333333333333333,
+      "status": "pass"
+    },
+    "filter-effects/backdrop-filter-boundary.html": {
+      "diffRatio": 0.16893958333333334,
+      "status": "fail"
+    },
+    "filter-effects/backdrop-filter-edge-pixels-2.html": {
+      "diffRatio": 0.40509527318665123,
+      "status": "fail"
+    },
+    "filter-effects/backdrop-filter-root-element.html": {
+      "diffRatio": 0.047619047619047616,
+      "status": "pass"
+    },
+    "filter-effects/filter-subregion-01.html": {
+      "diffRatio": 0.09863125,
       "status": "pass"
     }
   }

@@ -23,7 +23,7 @@ import {
 describe("local WPT runtime resolution", () => {
   it("points at the conformance project output that moon -C conformance/wpt builds", () => {
     expect(resolveLocalWptRuntimeCandidates("/repo")).toContain(
-      "/repo/conformance/_build/js/release/build/wpt/wpt.js",
+      "/repo/conformance/_build/js/release/build/mizchi/crater-conformance/wpt/wpt.js",
     );
     expect(LOCAL_WPT_RUNTIME_BUILD_COMMAND).toContain("-C conformance/wpt");
   });

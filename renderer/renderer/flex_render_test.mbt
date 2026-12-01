@@ -1025,6 +1025,34 @@ test "flex_drops_whitespace_only_text_between_icon_links" {
 }
 
 ///|
+test "flex drops whitespace-only runs between images even with white-space pre" {
+  for display in ["flex", "inline-flex"] {
+    let html = "<div style='display:" +
+      display +
+      ";white-space:pre;width:200px;justify-content:space-around'>" +
+      "<img style='width:40px;height:16px'>\n  <img style='width:40px;height:16px'></div>"
+    let layout = @renderer.render(html, @renderer.RenderContext::default())
+    let children = layout.children[0].children
+    assert_eq(children.length(), 2)
+    assert_eq(children[1].x - children[0].x, 100.0)
+  }
+}
+
+///|
+test "anonymous flex text retains spaces around nonempty preformatted content" {
+  for white_space in ["pre", "pre-wrap"] {
+    let html = "<div style='display:flex;white-space:" +
+      white_space +
+      "'><div></div>  abc   <div></div></div>"
+    let root = @renderer.render_to_node(
+      html,
+      @renderer.RenderContext::default(),
+    )
+    assert_eq(root.children[0].children[1].text, Some("  abc   "))
+  }
+}
+
+///|
 test "wpt_flex_child_percent_basis_resize_1_like" {
   let html_str =
     #|<!DOCTYPE html>

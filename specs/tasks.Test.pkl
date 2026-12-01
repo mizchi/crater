@@ -20,6 +20,18 @@ local allGraphJson = "pkf graph --json --all"
 
 tests {
   new {
+    name = "wpt_shadow_dom_contract"
+    specRef { "wpt.dom-contract" }
+    workdir = ".."
+    cmd = "just wpt-dom-all"
+  }
+  new {
+    name = "wpt_css_images_baseline_is_pinned"
+    specRef { "compat.css-images-baseline" }
+    workdir = ".."
+    cmd = "bash -ec 'source tests/wpt-baselines/css-images.env; test $BASELINE_PASSED -eq 6 && test $BASELINE_TOTAL -eq 7'"
+  }
+  new {
     name = "pkfire_lists_default_task"
     description = "The default task should remain discoverable as the task inventory entrypoint."
     tags { "pkfire"; "smoke" }
@@ -472,7 +484,7 @@ tests {
     specRef { "compat.css-ruby-baseline" }
     workdir = ".."
     cmd =
-      "bash -lc 'set -e; grep -Fq -- \"\\\"css-ruby\\\"\" wpt.json; test -f tests/wpt-baselines/css-ruby.env; grep -Fq -- \"MODULE=css-ruby\" tests/wpt-baselines/css-ruby.env; grep -Fq -- \"BASELINE_PASSED=26\" tests/wpt-baselines/css-ruby.env; grep -Fq -- \"BASELINE_FAILED=74\" tests/wpt-baselines/css-ruby.env'"
+      "bash -lc 'set -e; grep -Fq -- \"\\\"css-ruby\\\"\" wpt.json; test -f tests/wpt-baselines/css-ruby.env; grep -Fq -- \"MODULE=css-ruby\" tests/wpt-baselines/css-ruby.env; grep -Fq -- \"BASELINE_PASSED=29\" tests/wpt-baselines/css-ruby.env; grep -Fq -- \"BASELINE_FAILED=71\" tests/wpt-baselines/css-ruby.env'"
   }
   new {
     name = "wpt_css_inline_baseline_is_pinned"
@@ -512,7 +524,7 @@ tests {
     specRef { "compat.css-contain-baseline" }
     workdir = ".."
     cmd =
-      "bash -lc 'set -e; grep -Fq -- \"\\\"css-contain\\\"\" wpt.json; test -f tests/wpt-baselines/css-contain.env; grep -Fq -- \"MODULE=css-contain\" tests/wpt-baselines/css-contain.env; grep -Fq -- \"BASELINE_PASSED=282\" tests/wpt-baselines/css-contain.env; grep -Fq -- \"BASELINE_FAILED=21\" tests/wpt-baselines/css-contain.env; test -f scripts/check-wpt-baselines.mjs; grep -Fq -- \"Enforce per-module WPT baselines\" .github/workflows/ci.yml; grep -Fq -- \"css-contain\" .github/workflows/ci.yml'"
+      "bash -lc 'set -e; grep -Fq -- \"\\\"css-contain\\\"\" wpt.json; test -f tests/wpt-baselines/css-contain.env; grep -Fq -- \"MODULE=css-contain\" tests/wpt-baselines/css-contain.env; grep -Fq -- \"BASELINE_PASSED=281\" tests/wpt-baselines/css-contain.env; grep -Fq -- \"BASELINE_FAILED=22\" tests/wpt-baselines/css-contain.env; test -f scripts/check-wpt-baselines.mjs; grep -Fq -- \"Enforce per-module WPT baselines\" .github/workflows/ci.yml; grep -Fq -- \"css-contain\" .github/workflows/ci.yml'"
   }
   new {
     name = "wpt_css_display_baseline_is_pinned"

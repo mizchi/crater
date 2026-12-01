@@ -115,6 +115,7 @@ describe("CI_WPT_VRT_SHARDS", () => {
   it("publishes a GitHub matrix with the expected shard names", () => {
     const matrix = toGithubMatrix();
     expect(matrix.include.map((row) => row.name)).toEqual([
+      "images",
       "flexbox-1",
       "flexbox-2",
       "flexbox-3",

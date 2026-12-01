@@ -4,7 +4,7 @@ version = "0.19.2"
 
 import {
   "mizchi/crater-core@0.19.2",
-  "mizchi/css@0.8.0",
+  "mizchi/css@0.8.2",
   "mizchi/crater-dom@0.19.2",
   "mizchi/crater-layout@0.19.2",
   "mizchi/crater-painter@0.19.2",

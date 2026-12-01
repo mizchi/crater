@@ -89,20 +89,33 @@ function parseArgs(argv) {
   return args;
 }
 
+// RC1 uses file:start-end. Older generated drivers expect the JSON selector.
+const driverFormats = new Map();
+
 function runOne(variantDir, item) {
-  const filter = JSON.stringify({
-    package: PACKAGE,
-    file_and_index: [[item.file, [{ start: item.index, end: item.index + 1 }]]],
-  });
-  const result = spawnSync(process.execPath, [path.join(variantDir, BUNDLE_NAME), filter], {
-    encoding: "utf8",
-    timeout: RUN_TIMEOUT_MS,
-  });
-  const parsed = result.stdout ? parseBatchBench(result.stdout) : null;
-  if (!parsed) {
-    throw new Error(`no benchmark result for ${item.test} in ${variantDir}: ${result.stderr?.slice(0, 400) ?? ""}`);
+  const selectors = {
+    range: `${item.file}:${item.index}-${item.index + 1}`,
+    json: JSON.stringify({
+      package: PACKAGE,
+      file_and_index: [[item.file, [{ start: item.index, end: item.index + 1 }]]],
+    }),
+  };
+  const knownFormat = driverFormats.get(variantDir);
+  let diagnostic = "";
+  for (const format of knownFormat ? [knownFormat] : ["range", "json"]) {
+    const result = spawnSync(process.execPath, [path.join(variantDir, BUNDLE_NAME), selectors[format]], {
+      encoding: "utf8",
+      timeout: RUN_TIMEOUT_MS,
+    });
+    if (result.error) throw result.error;
+    const parsed = result.status === 0 && parseBatchBench(result.stdout);
+    if (parsed) {
+      driverFormats.set(variantDir, format);
+      return parsed;
+    }
+    diagnostic += (result.stderr || result.stdout).slice(0, 400);
   }
-  return parsed;
+  throw new Error(`no benchmark result for ${item.test} in ${variantDir}: ${diagnostic}`);
 }
 
 function main() {
@@ -113,9 +126,10 @@ function main() {
 
   const samples = { before: new Map(), after: new Map() };
   const reported = new Map();
+  const variants = [["before", args.before], ["after", args.after]];
   for (let rep = 0; rep < args.reps; rep += 1) {
     for (const item of items) {
-      for (const [variant, dir] of [["before", args.before], ["after", args.after]]) {
+      for (const [variant, dir] of variants) {
         const { name, median: value } = runOne(dir, item);
         reported.set(item.test, name);
         const bucket = samples[variant];
@@ -123,6 +137,7 @@ function main() {
         bucket.get(item.test).push(value);
       }
     }
+    variants.reverse(); // Balance which build sees the machine first.
     process.stderr.write(`  rep ${rep + 1}/${args.reps} done\n`);
   }
 

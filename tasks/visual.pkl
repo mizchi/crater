@@ -27,6 +27,7 @@ testWptVrt: pkfire.Task = new {
   inputs {
     ...src.wptToolchainSources
     "playwright.config.ts"
+    "scripts/wpt-vrt-shards.mjs"
     "tests/wpt-vrt.test.ts"
     "wpt-vrt.json"
     "tests/wpt-vrt-baseline.json"

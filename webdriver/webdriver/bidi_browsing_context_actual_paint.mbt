@@ -450,6 +450,7 @@ let paint_provider_initialized : Ref[Bool] = { val: false, }
 /// Must be called when JS runtime is reset to avoid stale glyph provider.
 pub fn reset_paint_provider() -> Unit {
   paint_provider_initialized.val = false
+  @raster.clear_image_provider()
   @glyph.clear_glyph_provider()
   @renderer.clear_text_metrics_provider()
 }
@@ -474,6 +475,30 @@ priv struct PaintCaptureFrame {
 }
 
 ///|
+fn resolve_embedded_paint_image(src : String) -> @raster.ResolvedImage? {
+  guard src.split_once(",") is Some((header, body)) else { return None }
+  let meta = header.to_lower()
+  guard meta.has_prefix("data:image/png;") && meta.has_suffix(";base64") else {
+    return None
+  }
+  let payload = match body.split_once("#") {
+    Some((data, _)) => data
+    None => body
+  }
+  let bytes = @base64.decode(payload, ignore_whitespace=true) catch {
+    _ => return None
+  }
+  let png = @image.decode_png(bytes) catch { _ => return None }
+  Some(
+    @raster.ResolvedImage::Raster({
+      width: png.width,
+      height: png.height,
+      rgba: Array::makei(png.data.length(), i => png.data[i].to_int()),
+    }),
+  )
+}
+
+///|
 /// Set up MoonBit TextMetricsProvider from JS globalThis.__craterMeasureTextIntrinsic.
 /// The JS-side provider is set up by start-with-font.ts at BiDi server startup.
 fn ensure_paint_provider_initialized() -> Unit {
@@ -481,6 +506,7 @@ fn ensure_paint_provider_initialized() -> Unit {
     return
   }
   paint_provider_initialized.val = true
+  @raster.set_image_provider({ resolve: resolve_embedded_paint_image, })
   let has_provider = has_paint_text_provider()
   js_log_stderr("has_paint_text_provider=" + has_provider.to_string())
   ensure_paint_text_provider()
@@ -709,11 +735,11 @@ fn BidiProtocol::build_actual_paint_frame(
     viewport_width, viewport_height, false,
   )
   let t0 = js_now_ms()
-  let (node, layout) = if origin == "document" {
-    @renderer.render_to_node_and_layout_full_document(html, ctx)
-  } else {
-    @renderer.render_to_node_and_layout(html, ctx)
-  }
+  let (node, layout, document_background) = @renderer.render_to_node_and_layout_for_paint(
+    html,
+    ctx,
+    full_document=origin == "document",
+  )
   let t1 = js_now_ms()
   let (width, height) = if origin == "document" {
     @rendering.actual_paint_document_dimensions_from_node_and_layout(
@@ -745,7 +771,10 @@ fn BidiProtocol::build_actual_paint_frame(
   }
   let t2 = js_now_ms()
   let (fb, palette) = @tui_paint_export.raster_to_framebuffer(
-    paint_node, width, height,
+    paint_node,
+    width,
+    height,
+    document_background~,
   )
   let visual = if measure_visual {
     Some(@tui_paint_export.framebuffer_visual_stats(fb, palette))

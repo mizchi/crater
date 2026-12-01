@@ -29,6 +29,8 @@ export interface VrtVisibleContentRect {
   height: number;
 }
 
+type VrtContentType = "text/html" | "application/xhtml+xml";
+
 export interface VrtReferenceFixtureMeta {
   schemaVersion: 1;
   fixtureId: string;
@@ -40,6 +42,7 @@ export interface VrtReferenceFixtureMeta {
   };
   title?: string;
   browserVersion?: string;
+  contentType?: VrtContentType;
 }
 
 export interface ChromiumReferenceFixture {
@@ -139,6 +142,7 @@ interface ReferenceFixturePaths {
 }
 
 interface ResolveChromiumReferenceOptions {
+  contentType?: VrtContentType;
   fixtureId: string;
   html: string;
   viewport: { width: number; height: number };
@@ -604,6 +608,7 @@ async function readReferenceFixture(
     if (
       meta.schemaVersion !== VRT_REFERENCE_SCHEMA_VERSION ||
       meta.htmlHash !== expectedHtmlHash ||
+      (meta.contentType ?? "text/html") !== (options.contentType ?? "text/html") ||
       meta.viewport.width !== options.viewport.width ||
       meta.viewport.height !== options.viewport.height
     ) {
@@ -633,13 +638,23 @@ async function writeReferenceFixture(
   ]);
 }
 
+function xhtmlDocumentUrl(source: string): string {
+  return "data:application/xhtml+xml;charset=utf-8;base64," + Buffer.from(source).toString("base64");
+}
+
 async function captureReferenceFixture(
   options: ResolveChromiumReferenceOptions,
 ): Promise<ChromiumReferenceFixture> {
   const browser = await getReferenceBrowser();
   const page = await chromiumPageForVrt(browser, options.viewport);
   try {
-    await page.setContent(options.html, { waitUntil: "load" });
+    if (options.contentType === "application/xhtml+xml") {
+      await page.goto(xhtmlDocumentUrl(options.html), { waitUntil: "load" });
+      const parseError = await page.locator("parsererror").allTextContents();
+      if (parseError.length) throw new Error(`Invalid XHTML fixture ${options.fixtureId}: ${parseError.join(" ")}`);
+    } else {
+      await page.setContent(options.html, { waitUntil: "load" });
+    }
     await options.preparePage?.(page);
     const chromiumPng = await page.screenshot({ type: "png" });
     return {
@@ -654,6 +669,7 @@ async function captureReferenceFixture(
         viewport: options.viewport,
         ...(options.title ? { title: options.title } : {}),
         browserVersion: browser.version(),
+        contentType: options.contentType ?? "text/html",
       },
     };
   } finally {
@@ -945,11 +961,16 @@ export async function renderCraterHtml(
   page: CraterBidiPage,
   html: string,
   viewport: { width: number; height: number },
+  contentType: VrtContentType = "text/html",
 ): Promise<DecodedImage> {
   if (process.env.CRATER_PAINT_BACKEND === "native") {
     return renderCraterHtmlNative(html, viewport);
   }
   await page.setViewport(viewport.width, viewport.height);
+  if (contentType === "application/xhtml+xml") {
+    await page.goto(xhtmlDocumentUrl(html));
+    return await captureCraterPageImage(page);
+  }
   if (shouldCaptureStaticHtmlDirectly(html)) {
     return await page.capturePaintData({ html: trimStaticHtmlForViewport(html) });
   }

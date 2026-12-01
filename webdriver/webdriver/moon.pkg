@@ -26,6 +26,8 @@ import {
   "mizchi/crater-dom/dom",
   "mizchi/crater-renderer/renderer",
   "mizchi/svg",
+  "mizchi/image",
+  "moonbitlang/core/encoding/base64",
   "mizchi/crater-painter/paint/raster",
   "mizchi/crater-painter/paint/model" @paint_model,
   "mizchi/crater-painter/paint/glyph",

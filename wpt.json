@@ -71,7 +71,8 @@
     // mixed calc() support in mizchi/css 0.4.2 (issue #67) and the
     // fixed-table column-width expansion fix (issue #281).
     // See pkspec compat.css-values-baseline.
-    "css-values"
+    "css-values",
+    "css-images"
   ],
   "recursiveModules": [
     "css-align",
@@ -79,6 +80,7 @@
     "css-text"
   ],
   "modulePrefixes": {
+    "css-images": ["gradients-with-border", "linear-gradient-"],
     "css-values": [
       "calc-"
     ],

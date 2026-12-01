@@ -61,16 +61,18 @@ async function runVrtTest(
   let craterPage = null as CraterBidiPage | null;
   try {
     const htmlContent = prepareHtmlContent(entry.testPath);
+    const contentType = entry.testPath.endsWith(".xhtml") ? "application/xhtml+xml" : "text/html";
     craterPage = await connectCraterPageForVrt();
     const reference = await resolveChromiumReferenceFixture({
       fixtureId: `wpt-${entry.relativePath.replace(/[\\/]/g, "__").replace(/[^a-zA-Z0-9_.-]/g, "_")}`,
       fixtureRootDir: REFERENCE_FIXTURE_ROOT,
       html: htmlContent,
+      contentType,
       viewport: config.viewport,
       title: entry.relativePath,
       refresh: process.env.WPT_VRT_REFRESH_REFERENCE_FIXTURES === "1",
     });
-    const craterImage = await renderCraterHtml(craterPage, htmlContent, config.viewport);
+    const craterImage = await renderCraterHtml(craterPage, htmlContent, config.viewport, contentType);
 
     const testName = entry.relativePath.replace(/\//g, "__").replace(/\.html?$/, "");
     const outputDir = path.join(OUTPUT_ROOT, entry.moduleName, testName);
@@ -92,7 +94,8 @@ async function runVrtTest(
       cropToContent: true,
       contentPadding: 12,
       backgroundTolerance: 18,
-      maskToVisibleContent: true,
+      // Gradients and filters can paint boxes without text or replaced elements.
+      maskToVisibleContent: !["css-images", "filter-effects"].includes(entry.moduleName),
       maskPadding: 2,
     });
 
@@ -152,6 +155,7 @@ test.describe("WPT VRT", () => {
       for (const entry of batchEntries) {
         const result = await runVrtTest(entry, config);
         results.push(result);
+        if (result.error) regressions.push(`${entry.relativePath}: ${result.error}`);
 
         if (baseline && !UPDATE_BASELINE) {
           const baselineEntry = baseline.tests[entry.relativePath];
@@ -190,7 +194,7 @@ test.describe("WPT VRT", () => {
     const passed = report.summary.passed;
     const failed = report.summary.failed;
 
-    console.log(`\nWPT VRT: ${passed}/${results.length} passed (${failed} failed)`);
+    console.log(`\nWPT VRT: ${passed}/${report.summary.total} passed (${failed} failed)`);
 
     if (!UPDATE_BASELINE) {
       return;

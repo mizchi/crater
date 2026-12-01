@@ -2,6 +2,13 @@
   "modules": ["css-flexbox", "css-display", "css-box", "css-position", "css-sizing", "css-overflow", "css-tables", "css-grid", "css-align"],
   "limitPerModule": 30,
   "explicitTests": [
+    "wpt/css/filter-effects/backdrop-filter-backdrop-root-clip-path-2.html",
+    "wpt/css/filter-effects/backdrop-filter-boundary.html",
+    "wpt/css/filter-effects/backdrop-filter-edge-pixels-2.html",
+    "wpt/css/filter-effects/backdrop-filter-root-element.html",
+    "wpt/css/filter-effects/filter-subregion-01.html",
+    "wpt/css/css-images/gradients-with-border.html",
+    "wpt/css/css-images/linear-gradient-body-sibling-index.html",
     "wpt/css/css-flexbox/anonymous-flex-item-004.html",
     "wpt/css/css-flexbox/anonymous-flex-item-005.html",
     "wpt/css/css-flexbox/anonymous-flex-item-006.html",

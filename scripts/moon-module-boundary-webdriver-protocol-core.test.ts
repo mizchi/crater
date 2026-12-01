@@ -84,7 +84,7 @@ describe("MoonBit WebDriver protocol core boundaries", () => {
     const moduleSource = fs.readFileSync(
       path.join(REPO_ROOT, "webdriver/moon.mod"), "utf8",
     );
-    expect(moduleSource).toContain('"mizchi/webdriver@0.2.7"');
+    expect(moduleSource).toContain('"mizchi/webdriver@0.2.8"');
 
     const protocolWirePackage = fs.readFileSync(
       path.join(REPO_ROOT, "webdriver/protocol/wire/moon.pkg"),

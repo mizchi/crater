@@ -227,6 +227,7 @@ async function collectStateSnapshot(page: ChromiumOrCraterPage) {
 }
 
 async function collectRoutingSnapshot(page: ChromiumOrCraterPage) {
+  page.setDefaultTimeout(3000);
   await page.route(/\/api\/config$/, async (route) => {
     await route.fulfill({
       status: 201,
@@ -933,6 +934,51 @@ test.describe("Crater Playwright adapter Chromium parity", () => {
     expect(crater).toEqual(chromium);
   });
 
+  test("omitted ruby end tags preserve bases and annotation groups like Chromium", async ({ browser }) => {
+    const markup = "<ruby><rb/>日<rb>本<rtc><rt>に<rt>ほん</ruby><span>後</span>";
+    const url = serveFixture("/ruby", "<!doctype html><body>" + markup);
+    async function collect(page: ChromiumOrCraterPage) {
+      await page.goto(url);
+      return await page.evaluate(html => {
+        const fragment = document.createElement("div");
+        fragment.innerHTML = html;
+        const snapshot = (root: Element) =>
+          Array.from(root.children, el => [el.localName, el.textContent,
+            Array.from(el.children, child => [child.localName, child.textContent])]);
+        return [document.body, fragment].map(root => [
+          snapshot(root.querySelector("ruby")!), root.children[1]?.textContent,
+        ]);
+      }, markup);
+    }
+    const chromium = await runWithChromium(browser, collect);
+    const expected = [[["rb", "日", []], ["rb", "本", []], ["rtc", "にほん", [["rt", "に"], ["rt", "ほん"]]]], "後"];
+    expect(chromium).toEqual([expected, expected]);
+    expect(await runWithCrater(collect)).toEqual(chromium);
+  });
+
+  test("a file chooser targets the clicked input inside open shadow DOM", async ({ browser }) => {
+    async function choose(page: ChromiumOrCraterPage) {
+      await page.setContent('<div id="host"></div>');
+      await page.evaluate(() => {
+        document.querySelector("#host")!.attachShadow({ mode: "open" }).innerHTML =
+          '<input type="file" id="first"><input type="file" id="second" multiple>';
+      });
+      await page.locator("#first").click();
+      const pending = page.waitForEvent("filechooser");
+      await page.locator("#second").click();
+      const chooser = await pending;
+      await chooser.setFiles({ name: "sample.txt", mimeType: "text/plain", buffer: Buffer.from("sample") });
+      const files = await page.evaluate(() => {
+        const inputs = document.querySelector("#host")!.shadowRoot!.querySelectorAll("input");
+        return Array.from(inputs, input => Array.from(input.files ?? [], file => file.name));
+      });
+      return { multiple: chooser.isMultiple(), files };
+    }
+    const chromium = await runWithChromium(browser, choose);
+    expect(chromium).toEqual({ multiple: true, files: [[], ["sample.txt"]] });
+    expect(await runWithCrater(choose)).toEqual(chromium);
+  });
+
   test("locators pierce open shadow DOM like Chromium", async ({ browser }) => {
     const chromium = await runWithChromium(browser, collectShadowDomLocatorSnapshot);
     const crater = await runWithCrater(collectShadowDomLocatorSnapshot);
@@ -1265,6 +1311,7 @@ test.describe("Crater Playwright adapter Chromium parity", () => {
       `,
     );
     const collectNetworkObservationSnapshot = async (page: ChromiumOrCraterPage) => {
+      page.setDefaultTimeout(3000);
       const installMatcher = /\/network\/__never_match__$/;
       await page.route(installMatcher, async (route) => {
         await route.continue();
