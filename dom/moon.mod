@@ -1,11 +1,11 @@
 name = "mizchi/crater-dom"
 
-version = "0.19.2"
+version = "0.19.3"
 
 import {
-  "mizchi/crater-core@0.19.2",
+  "mizchi/crater-core@0.19.3",
   "mizchi/css@0.8.2",
-  "mizchi/crater-layout@0.19.2",
+  "mizchi/crater-layout@0.19.3",
 }
 
 repository = "https://github.com/mizchi/crater"

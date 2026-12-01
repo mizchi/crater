@@ -1,10 +1,10 @@
 name = "mizchi/crater-webvitals"
 
-version = "0.19.2"
+version = "0.19.3"
 
 import {
   "mizchi/css@0.8.2",
-  "mizchi/crater-core@0.19.2",
+  "mizchi/crater-core@0.19.3",
 }
 
 readme = "README.md"

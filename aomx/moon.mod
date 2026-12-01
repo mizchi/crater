@@ -1,9 +1,9 @@
 name = "mizchi/crater-aomx"
 
-version = "0.19.2"
+version = "0.19.3"
 
 import {
-  "mizchi/crater-dom@0.19.2",
+  "mizchi/crater-dom@0.19.3",
 }
 
 readme = "README.md"
