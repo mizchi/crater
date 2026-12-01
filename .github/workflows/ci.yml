@@ -159,7 +159,6 @@ jobs:
         uses: ./.github/actions/setup-crater
         with:
           native-deps: "true"
-          pnpm-install: "false"
 
       - name: Show MoonBit version
         run: moon version --all
