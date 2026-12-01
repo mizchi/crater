@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-01T16:25:48.522Z",
+  "updatedAt": "2026-12-01T18:21:40.324Z",
   "config": {
     "viewport": {
       "width": 800,
@@ -11,8 +11,8 @@
   },
   "summary": {
     "total": 291,
-    "passed": 284,
-    "failed": 7
+    "passed": 285,
+    "failed": 6
   },
   "tests": {
     "css-flexbox/align-baseline.html": {
@@ -1172,8 +1172,8 @@
       "status": "fail"
     },
     "filter-effects/backdrop-filter-root-element.html": {
-      "diffRatio": 0.8752834467120182,
-      "status": "fail"
+      "diffRatio": 0.047619047619047616,
+      "status": "pass"
     },
     "filter-effects/filter-subregion-01.html": {
       "diffRatio": 0.09863125,

@@ -162,7 +162,7 @@ The current generated suite passes 1,029/1,030 cases. The remaining case is `taf
 
 ### Visual regression vs Chromium
 
-On 2026-12-02, 141 of the 145 WPT visual fixtures selected for CI met their pixel tolerance against Chromium 159. All 145 stayed within their saved regression limits. The four fixtures above tolerance cover one gradient and three backdrop filters. XHTML fixtures are opened as `application/xhtml+xml` in both browsers.
+On 2026-12-02, 142 of the 145 WPT visual fixtures selected for CI met their pixel tolerance against Chromium 159. All 145 stayed within their saved regression limits. The three fixtures above tolerance cover one gradient and two backdrop filters. BiDi screenshots preserve the document element’s canvas color when body supplies the layout root. XHTML fixtures are opened as `application/xhtml+xml` in both browsers.
 
 | Site | Diff | Status |
 |---|---|---|

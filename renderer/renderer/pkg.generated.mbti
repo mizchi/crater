@@ -10,6 +10,7 @@ import {
   "mizchi/css/media",
   "mizchi/css/selector",
   "mizchi/css/style",
+  "mizchi/css/values",
   "moonbitlang/core/ref",
 }
 
@@ -101,6 +102,8 @@ pub fn render_document_with_prepared_external_css(@html.Document, RenderContext,
 pub fn render_to_node(String, RenderContext) -> @node.Node
 
 pub fn render_to_node_and_layout(String, RenderContext) -> (@node.Node, @crater-core.Layout)
+
+pub fn render_to_node_and_layout_for_paint(String, RenderContext, full_document? : Bool) -> (@node.Node, @crater-core.Layout, @values.Color)
 
 pub fn render_to_node_and_layout_full_document(String, RenderContext) -> (@node.Node, @crater-core.Layout)
 

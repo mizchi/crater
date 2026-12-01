@@ -735,11 +735,11 @@ fn BidiProtocol::build_actual_paint_frame(
     viewport_width, viewport_height, false,
   )
   let t0 = js_now_ms()
-  let (node, layout) = if origin == "document" {
-    @renderer.render_to_node_and_layout_full_document(html, ctx)
-  } else {
-    @renderer.render_to_node_and_layout(html, ctx)
-  }
+  let (node, layout, document_background) = @renderer.render_to_node_and_layout_for_paint(
+    html,
+    ctx,
+    full_document=origin == "document",
+  )
   let t1 = js_now_ms()
   let (width, height) = if origin == "document" {
     @rendering.actual_paint_document_dimensions_from_node_and_layout(
@@ -771,7 +771,10 @@ fn BidiProtocol::build_actual_paint_frame(
   }
   let t2 = js_now_ms()
   let (fb, palette) = @tui_paint_export.raster_to_framebuffer(
-    paint_node, width, height,
+    paint_node,
+    width,
+    height,
+    document_background~,
   )
   let visual = if measure_visual {
     Some(@tui_paint_export.framebuffer_visual_stats(fb, palette))

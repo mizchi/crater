@@ -1451,3 +1451,16 @@ Thread-clock controls used logical CPUs 0–1 and six permutations of before, af
 | `component_phase_aom_build_m` | 0.579 | 0.572 | 0.595 | -1.3% | +2.7% |
 
 Large-tree rendering took 7.9% longer by wall time and 4.6% more thread CPU time. The large image component exceeded its p95 budget on both sweeps (+46.8% and +48.2%). In the CLI repeat, all six p95s held their relative budgets. One p50 exceeded its budget (medium layout, +31.2%), and process CPU medians increased by 1.3–8.6% across the six cases. The large-tree and image measurements warrant follow-up on a quiet runner.
+
+### BiDi canvas background
+
+The preceding suites measured the dependency, ruby and flex changes. For the final canvas-color fix, two Deno servers ran the before (`ea464a98`) and after bundles on logical CPUs 2–5. Each sweep used three warmups and 25 alternating 800 × 600 PNG screenshots per build and fixture. The control has a white body. The second fixture has a green HTML canvas behind the white body. Each invocation verified the pixel outside the body. Times include capture and PNG transfer.
+
+| Sweep | Fixture | Before p50 | After p50 | Before p95 | After p95 |
+|---|---|---:|---:|---:|---:|
+| 1 | body | 24.39 | 28.88 | 76.28 | 62.68 |
+| 1 | canvas | 27.68 | 31.37 | 53.27 | 76.96 |
+| 2 | body | 97.67 | 95.36 | 196.92 | 214.86 |
+| 2 | canvas | 38.20 | 34.11 | 94.86 | 98.12 |
+
+The median moved in opposite directions across the two sweeps on both fixtures. The green-canvas p95 rose in both, by 23.70 ms and 3.26 ms.

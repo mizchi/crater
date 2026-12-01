@@ -151,7 +151,7 @@ test "bidi captureScreenshotData uses actual paint png for viewport" {
     ),
   )
   ignore(proto.take_messages())
-  let html = "<!DOCTYPE html><html><body style='margin:0;background:#ffffff'><div style='width:120px;height:90px;background:#ff0000'></div></body></html>"
+  let html = "<!DOCTYPE html><html style='background:green'><body style='margin:0;height:90px;background:#ffffff'><div style='width:120px;height:90px;background:#ff0000'></div></body></html>"
   let navigate_message = "{\"id\":3,\"method\":\"browsingContext.navigate\",\"params\":{\"context\":\"session-1\",\"url\":\"" +
     js_test_build_html_data_url(html) +
     "\",\"wait\":\"complete\"}}"
@@ -173,7 +173,11 @@ test "bidi captureScreenshotData uses actual paint png for viewport" {
     _ => ""
   }
   let red_meta = png_pixel_meta_from_base64(png_data, 40, 40)
-  let white_meta = png_pixel_meta_from_base64(png_data, 200, 200)
+  let white_meta = png_pixel_meta_from_base64(png_data, 200, 40)
+  let canvas_pixel = png_pixel_meta_from_base64(png_data, 200, 200)
+  assert_eq(canvas_pixel.get("r"), Some(Json::number(0)))
+  assert_eq(canvas_pixel.get("g"), Some(Json::number(128)))
+  assert_eq(canvas_pixel.get("b"), Some(Json::number(0)))
   match red_meta.get("width") {
     Some(Number(value, ..)) => assert_eq(value.to_int(), 320)
     _ => assert_true(false)

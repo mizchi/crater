@@ -1,4 +1,5 @@
 import {
+  "mizchi/css/values" @types,
   "mizchi/crater-painter/paint/raster",
   "mizchi/crater-browser/tui/paint/plain" @paint_plain,
 }

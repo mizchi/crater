@@ -17,10 +17,16 @@ pub fn raster_to_framebuffer(
   paint_node : PaintNode,
   width : Int32,
   height : Int32,
+  document_background~ : @types.Color = @types.Color::transparent(),
 ) -> (Framebuffer, DynamicPalette) {
   let fb = @raster.Framebuffer::new(width, height)
   let palette = @raster.DynamicPalette::new()
-  @raster.render_paint_node_to_framebuffer(paint_node, fb, palette)
+  @raster.render_paint_node_to_framebuffer(
+    paint_node,
+    fb,
+    palette,
+    document_background~,
+  )
   (fb, palette)
 }
 

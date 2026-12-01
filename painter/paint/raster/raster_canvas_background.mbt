@@ -22,10 +22,21 @@ fn fill_canvas_background(
   fb : Framebuffer,
   palette : DynamicPalette,
   node : @paint_model.PaintNode,
+  document_background~ : @types.Color = @types.Color::transparent(),
 ) -> Unit {
-  let canvas_bg = resolve_canvas_background_color(node)
+  let canvas_bg = if document_background.is_transparent() {
+    resolve_canvas_background_color(node)
+  } else {
+    document_background
+  }
   if !canvas_bg.is_transparent() {
     let bg_raster = { r: canvas_bg.r, g: canvas_bg.g, b: canvas_bg.b, }
+    let bg_raster = if !document_background.is_transparent() &&
+      !canvas_bg.is_opaque() {
+      bg_raster.blend(palette.colors[0], (canvas_bg.a * 255.0).to_int())
+    } else {
+      bg_raster
+    }
     let bg_idx = palette.get_or_add(bg_raster)
     fb.fill_rect(0, 0, fb.width, fb.height, bg_idx)
   }

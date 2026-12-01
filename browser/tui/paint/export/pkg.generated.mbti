@@ -4,6 +4,7 @@ package "mizchi/crater-browser/tui/paint/export"
 import {
   "mizchi/crater-painter/paint/model",
   "mizchi/crater-painter/paint/raster",
+  "mizchi/css/values",
 }
 
 // Values
@@ -11,7 +12,7 @@ pub fn framebuffer_to_rgba_base64(@raster.Framebuffer, @raster.DynamicPalette) -
 
 pub fn framebuffer_visual_stats(@raster.Framebuffer, @raster.DynamicPalette) -> VisualStats
 
-pub fn raster_to_framebuffer(@model.PaintNode, Int32, Int32) -> (@raster.Framebuffer, @raster.DynamicPalette)
+pub fn raster_to_framebuffer(@model.PaintNode, Int32, Int32, document_background? : @values.Color) -> (@raster.Framebuffer, @raster.DynamicPalette)
 
 pub fn raster_to_rgba_base64(@model.PaintNode, Int32, Int32) -> String
 

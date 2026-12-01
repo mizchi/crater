@@ -88,6 +88,30 @@ pub fn render_to_node_and_layout_full_document(
 }
 
 ///|
+/// Keep the document element's canvas color when the layout starts at body.
+pub fn render_to_node_and_layout_for_paint(
+  html : String,
+  ctx : RenderContext,
+  full_document~ : Bool = false,
+) -> (@node.Node, @layout_types.Layout, @types.Color) {
+  let doc = @html.parse_document(html)
+  let prepared = prepare_render_document(doc, ctx, [])
+  let previous = viewport_skeleton_enabled.val
+  if full_document {
+    viewport_skeleton_enabled.val = false
+  }
+  let root = build_render_root_node(doc, ctx, prepared)
+  let layout = compute_layout_from_render_root(root, prepared, ctx)
+  viewport_skeleton_enabled.val = previous
+  let document_background = if prepared.body_uses_document_root_style {
+    prepared.doc_root_style.background_color
+  } else {
+    @types.Color::transparent()
+  }
+  (root, layout, document_background)
+}
+
+///|
 /// Render HTML to Node tree and Layout with external CSS in a shared pass.
 pub fn render_to_node_and_layout_with_external_css(
   html : String,
