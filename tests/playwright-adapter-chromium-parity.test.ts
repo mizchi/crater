@@ -227,6 +227,7 @@ async function collectStateSnapshot(page: ChromiumOrCraterPage) {
 }
 
 async function collectRoutingSnapshot(page: ChromiumOrCraterPage) {
+  page.setDefaultTimeout(3000);
   await page.route(/\/api\/config$/, async (route) => {
     await route.fulfill({
       status: 201,
@@ -1310,6 +1311,7 @@ test.describe("Crater Playwright adapter Chromium parity", () => {
       `,
     );
     const collectNetworkObservationSnapshot = async (page: ChromiumOrCraterPage) => {
+      page.setDefaultTimeout(3000);
       const installMatcher = /\/network\/__never_match__$/;
       await page.route(installMatcher, async (route) => {
         await route.continue();
