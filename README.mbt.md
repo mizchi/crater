@@ -162,6 +162,8 @@ The current generated suite passes 1,029/1,030 cases. The remaining case is `taf
 
 ### Visual regression vs Chromium
 
+On 2026-12-02, 141 of the 145 WPT visual fixtures selected for CI met their pixel tolerance against Chromium 159. All 145 stayed within their saved regression limits. The four fixtures above tolerance cover one gradient and three backdrop filters. XHTML fixtures are opened as `application/xhtml+xml` in both browsers.
+
 | Site | Diff | Status |
 |---|---|---|
 | example.com | 1.16% | PASS |

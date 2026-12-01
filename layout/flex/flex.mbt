@@ -997,7 +997,7 @@ fn normalize_flattened_flex_text_items(
       run_end = i
       has_content = false
       while run_end < items.length() &&
-        @node.str_has_prefix(items[run_end].node.id, "#text") {
+            @node.str_has_prefix(items[run_end].node.id, "#text") {
         if !has_content {
           has_content = match items[run_end].node.text {
             Some(text) => text.iter().any(c => !is_flex_whitespace_char(c))

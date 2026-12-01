@@ -1,6 +1,6 @@
 # TODO
 
-Last organized: 2026-06-07
+Last organized: 2026-12-02
 
 このファイルは pkspec scenario の navigation index と、 scenario に reify していない backlog の置き場。
 
@@ -20,7 +20,6 @@ pkf run spec-check                                          # contract が壊れ
 
 | scenario id | 概要 | link | 状態 |
 |---|---|---|---|
-| `compat.css-images-baseline` | css-images WPT baseline 有効化 | #65, #68 | border longhand cascade は 0.4.4 で fix (#261)。残 blocker は `sibling-index()` 未実装のみ。baseline env 未作成 |
 | `compat.css-filter-effects` | filter-effects 残 failure 潰し | #284 | group-1 (filter が abspos/fixed CB を確立, inline ジオメトリ含む) は #64 でクローズ済 (PR #257 + 回帰テスト)。残りは backdrop-filter geometry ×4 + SVG subregion ×1 の paint 側で #284 に分離 |
 | `paint.text-glyph-metrics` | glyph metrics / AA Chromium parity | #47 | `mizchi/kagura` blocker 解消: gfx-mbt 実フォント描画 (#276/#277) + Chromium-parity 形状 (#279) landed。残りは曲線/グリフエッジ AA parity + Luna VRT 再計測 |
 
@@ -85,12 +84,19 @@ scenario 化していない (contract として書く粒度ではない) もの�
 ## External / Blocker
 
 - `mizchi/css`: mixed `calc()` (percentage + length) の Dimension 表現が無く `Auto` に落ちる → #67 (css-values), 設計メモ `docs/css-calc-and-border-longhand-design.md`
-- `mizchi/css`: `border` shorthand が後続の `border-*-width` longhand を上書き (cascade order) → #68 (css-images)
 - `mizchi/css`: `sibling-index()` 未実装 → #68
 - `mizchi/kagura`: SVG rasterizer alpha 問題 (テキスト色が薄い) → #19 / #47 関連
 - `mizchi/kagura`: glyph mirror per-quad UV swap workaround の正しい層での解消
 - CI: llvmpipe セットアップ判断 (`LIBGL_ALWAYS_SOFTWARE=1` / `mesa-vulkan-drivers`)
 - realm モデル設計判断待ち: live cross-frame DOM → #200, 設計ドキュメント `docs/bidi-cross-frame-realm-model-design.md`
+
+## 互換性ロードマップの進捗 (2026-12-02)
+
+- CSS の全 28 モジュールを JS の必須 CI に含めた。Wasm は同じ 1,828 件を定期実行する。モジュール別の実測は README の互換性表を参照。
+- `compat.css-images-baseline` の JS レイアウトは 6/7。残りは `linear-gradient-body-sibling-index.html` (#68)。描画の比較は画像・フィルター 7 件中 3 件が許容差内で、残る 4 件は勾配 1 件と backdrop-filter 3 件 (#284)。
+- CSS 変数は両バックエンドで 107/107。公開版 `mizchi/css` は 0.8.2 を採用。0.8.3 の宣言間で border 幅が消える問題は上流で修正しマージ済み。修正版とのローカル結合では JS は 1614/1828（背景がさらに 2 件改善）。公開後に依存を更新する。[mizchi/css#16](https://github.com/mizchi/css/pull/16)
+- CI が選ぶ VRT 145 件では 141 件が画像差の許容範囲内、保存済み基準からの後退は 0 件。XHTML を正しい MIME で読み込み、flex の匿名アイテムで整形済み空白を保持するよう修正。`flexbox-whitespace-handling-002.xhtml` の差分率は 5.69% から 0.37% に改善した（上限 2.88%）。
+- ruby の終了タグ省略と注釈の既定フォントサイズを修正し、JS は 29/100、Wasm は 28/100。次は注釈の位置とベースの幅、text (15/35)、writing-modes (17/27) を確認する。open shadow 内での file chooser は Chromium と一致した。フォームでは次に form-associated custom elements と IME の fixture を拡張する。
 
 ## Recently landed (2026-06-07 セッション)
 

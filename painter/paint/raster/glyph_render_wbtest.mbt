@@ -34,6 +34,7 @@ fn static_test_ttfont() -> @font.TTFont {
   let cmap : Map[Int32, Int32] = Map([])
   cmap['A'.to_int()] = 1
   {
+    sfnt_offset: 0,
     units_per_em: 1000,
     index_to_loc_format: 0,
     num_glyphs: 2,
