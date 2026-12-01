@@ -506,7 +506,6 @@ fn compute_ua_default_style(tag : String) -> @style.Style {
     | "rbc"
     | "rt"
     | "rtc"
-    | "rp"
     | "bdi"
     | "bdo"
     | "wbr" => { ..default_style, display: @types.Inline, }
@@ -618,6 +617,7 @@ fn compute_ua_default_style(tag : String) -> @style.Style {
     "colgroup" => { ..default_style, display: @types.TableColumnGroup, }
     // Hidden elements - display: none by default
     "template"
+    | "rp"
     | "script"
     | "style"
     | "head"
@@ -931,7 +931,9 @@ fn apply_cascaded_to_style(
   style.text_decoration_line_through = ua_style.text_decoration_line_through
   style.text_decoration_overline = ua_style.text_decoration_overline
   style.min_height = ua_style.min_height
-  if selector_elem.tag_name.to_lower() == "rt" {
+  if selector_elem.tag_name.to_lower() == "rt" &&
+    selector_elem.parent is Some(parent) &&
+    parent.tag_name.to_lower() == "ruby" {
     let inherited_font_size = match parent_style {
       Some(ps) => ps.font_size
       None => style.font_size

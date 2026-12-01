@@ -59,7 +59,7 @@ test "bidi capturePaintData returns actual viewport rgba payload" {
     ),
   )
   ignore(proto.take_messages())
-  let html = "<!DOCTYPE html><html><body style='margin:0;background:#ffffff'><div style='width:120px;height:90px;background:#ff0000'></div></body></html>"
+  let html = "<!DOCTYPE html><html><body style='margin:0;background:#ffffff'><img style='width:120px;height:90px' src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4AWP4z8DwHwAFAAH/e+m+7wAAAABJRU5ErkJggg=='/></body></html>"
   let navigate_message = "{\"id\":3,\"method\":\"browsingContext.navigate\",\"params\":{\"context\":\"session-1\",\"url\":\"" +
     js_test_build_html_data_url(html) +
     "\",\"wait\":\"complete\"}}"

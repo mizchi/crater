@@ -16,6 +16,7 @@
 // contiguous shards to dilute the heavy leading margin-trim cases.
 
 export const CI_WPT_VRT_SHARDS = Object.freeze([
+  { name: "images", modules: ["css-images", "filter-effects"] },
   { name: "flexbox-1", modules: ["css-flexbox"], offset: 0, limit: 21 },
   { name: "flexbox-2", modules: ["css-flexbox"], offset: 21, limit: 9 },
   { name: "flexbox-3", modules: ["css-flexbox"], offset: 30, limit: 11 },

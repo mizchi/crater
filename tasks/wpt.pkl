@@ -5,7 +5,7 @@ import "sources.pkl" as src
 testWptCss: pkfire.Task = new {
   name = "test-wpt-css"
   description = "Run WPT CSS layout compatibility tests"
-  cmd = "just wpt-all"
+  cmd = "just wpt-baseline"
   inputs {
     ...src.wptToolchainSources
     "css/**/*.mbt"
@@ -24,6 +24,9 @@ testWptCss: pkfire.Task = new {
     "runtime/**/*.mbti"
     "runtime/**/moon.pkg"
     "scripts/text-intrinsic.ts"
+    "conformance/wpt/**"
+    "scripts/check-wpt-baselines.mjs"
+    "scripts/test-wpt-baseline.sh"
     "scripts/wpt-config.ts"
     "scripts/wpt-font-measure.ts"
     "scripts/wpt-html-utils.ts"
@@ -57,6 +60,8 @@ testWptDom: pkfire.Task = new {
     "scripts/wpt-dom-runner.ts"
     "wpt/dom/**"
     "wpt/domparsing/**"
+    "wpt/shadow-dom/**"
+    "wpt/svg/**"
     "wpt/resources/**"
   }
 }

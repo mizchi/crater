@@ -59,9 +59,9 @@ describe("renderMarkdownSummary", () => {
     const summary = aggregateReports(reports);
 
     const markdown = renderMarkdownSummary(summary, {
-      total: 300,
+      total: 200,
       passed: 100,
-      failed: 200,
+      failed: 100,
     });
 
     expect(markdown).toContain("| Suite | Target | Passed | Failed | Errors | Total | Pass Rate |");
@@ -71,4 +71,11 @@ describe("renderMarkdownSummary", () => {
     expect(markdown).toContain("Baseline delta (wpt-css)");
     expect(markdown).toContain("Passed: +");
   });
+  it("reports the size of a partial suite without a baseline delta", () => {
+    const summary = aggregateReports([makeReport({ backend: "js" })]);
+    const markdown = renderMarkdownSummary(summary, { total: 20, passed: 12, failed: 8 });
+    expect(markdown).toContain("CSS baseline covers 20 cases. This report covers 15.");
+    expect(markdown).not.toContain("Baseline delta");
+  });
+
 });

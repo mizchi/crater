@@ -346,16 +346,16 @@ jobs:
       matrix:
         include:
           - name: shard-1
-            modules: css-overflow css-grid css-tables
+            modules: css-overflow css-grid css-tables css-logical css-content css-multicol css-break
             soft_fail: true
           - name: shard-2
-            modules: css-contain css-display
+            modules: css-contain css-display css-text css-inline css-values
             soft_fail: true
           - name: shard-3
-            modules: css-flexbox filter-effects
+            modules: css-flexbox filter-effects css-color css-backgrounds css-transforms css-images
             soft_fail: true
           - name: shard-4
-            modules: css-sizing css-align css-variables
+            modules: css-sizing css-align css-variables css-ruby css-writing-modes css-borders css-pseudo
             soft_fail: true
           # Enforce full pass for css-position to prevent regressions.
           - name: css-position-strict
@@ -433,6 +433,8 @@ jobs:
           echo "PUPPETEER_EXECUTABLE_PATH=${chrome_path}" >> "$GITHUB_ENV"
 
       - name: Run WPT CSS shard
+        env:
+          CRATER_WPT_BACKEND: js
         timeout-minutes: 20
         run: |
           mkdir -p wpt-reports
@@ -442,15 +444,11 @@ jobs:
       # Enforce the per-module tests/wpt-baselines/<module>.env floors against
       # this shard's report. Runs even for soft_fail shards (which the runner
       # step lets pass), so a regression below a pinned module's baseline still
-      # fails the job. No-ops for shards whose modules have no baseline file.
+      # fails the job.
       - name: Enforce per-module WPT baselines
         run: |
           report="wpt-reports/wpt-css-${{ matrix.name }}.json"
-          if [ -f "$report" ]; then
-            node scripts/check-wpt-baselines.mjs "$report"
-          else
-            echo "No shard report at $report; skipping baseline enforcement."
-          fi
+          node scripts/check-wpt-baselines.mjs --backend js --expect "${{ matrix.modules }}" "$report"
 
       - name: Upload WPT CSS shard report
         if: always()
@@ -459,6 +457,24 @@ jobs:
           name: wpt-css-report-${{ matrix.name }}
           path: wpt-reports/wpt-css-${{ matrix.name }}.json
           if-no-files-found: warn
+
+      - name: Measure Wasm layout compatibility
+        if: ${{ !cancelled() && github.event_name == 'schedule' && matrix.name == 'shard-1' }}
+        env:
+          CRATER_WPT_BACKEND: wasm
+        run: |
+          report=wpt-reports/wasm.json
+          npx tsx scripts/wpt-runner.ts --all --workers 4 --json "$report" || result=$?
+          if [ "${result:-0}" -gt 1 ]; then exit "$result"; fi
+          node scripts/check-wpt-baselines.mjs --backend wasm --expect all --coverage-only "$report"
+
+      - name: Upload Wasm comparison
+        if: always() && github.event_name == 'schedule' && matrix.name == 'shard-1'
+        uses: actions/upload-artifact@v7
+        with:
+          name: css-wasm-comparison
+          path: wpt-reports/wasm.json
+          if-no-files-found: error
 
   wpt-dom-tests:
     name: wpt-dom
@@ -492,7 +508,6 @@ jobs:
           npx tsx scripts/wpt-dom-runner.ts --svg --json "wpt-reports/wpt-dom-svg.json" || status=1
           npx tsx scripts/wpt-dom-runner.ts --shadow --json "wpt-reports/wpt-dom-shadow.json" || status=1
           exit $status
-        continue-on-error: true
 
       - name: Upload WPT DOM shard report
         if: always()
@@ -533,6 +548,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
+      - name: Check WPT reporting contracts
+        run: pnpm exec vitest run scripts/check-wpt-baselines.test.ts scripts/wpt-ci-summary.test.ts
+
       - name: Download WPT shard reports
         uses: actions/download-artifact@v8
         with:
@@ -557,6 +575,10 @@ jobs:
           name: wpt-compat-summary
           path: wpt-summary/*
           if-no-files-found: error
+
+      - name: Verify CSS report coverage
+        if: github.event_name == 'schedule' || needs.affected.outputs.wpt_css == 'true'
+        run: node scripts/check-wpt-baselines.mjs --backend js --expect all wpt-reports/wpt-css-*.json
 
   wpt-webdriver-tests:
     name: wpt-webdriver
@@ -714,12 +736,13 @@ jobs:
           pnpm exec playwright test \
             tests/playwright-adapter.test.ts \
             tests/crater-playwright-adapter.test.ts \
+            tests/playwright-adapter-chromium-parity.test.ts \
             tests/playwright-adapter-user-scenarios.test.ts \
             tests/bidi-e2e.test.ts \
             tests/website-loading.test.ts \
             tests/browser-user-scenarios.test.ts \
             --reporter json \
-            > playwright-report.json || true
+            > playwright-report.json
 
       - name: Upload Playwright JSON report
         if: always()
@@ -1156,6 +1179,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: wpt-vrt-matrix
+    if: always() && needs.wpt-vrt-matrix.result == 'success'
     strategy:
       fail-fast: false
       max-parallel: 8
@@ -1308,6 +1332,20 @@ jobs:
           name: wpt-vrt-summary
           path: wpt-vrt-summary/*
           if-no-files-found: error
+
+      - name: Require a complete WPT VRT matrix
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { CI_WPT_VRT_SHARDS } from './scripts/wpt-vrt-shards.mjs';
+          const { rows } = JSON.parse(readFileSync('wpt-vrt-summary/wpt-vrt-summary.json', 'utf8'));
+          for (const { name } of CI_WPT_VRT_SHARDS) {
+            const matches = rows.filter(row => row.shardName === name);
+            if (matches.length !== 1 || !matches[0].total || matches[0].total !== matches[0].expectedTotal) {
+              throw new Error(`Missing or incomplete WPT VRT shard: ${name}`);
+            }
+          }
+          JS
 
   ci-timing-summary:
     if: always()

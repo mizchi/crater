@@ -87,6 +87,7 @@ interface WptCompatModuleResult {
 interface WptCompatShardReport {
   schemaVersion: 1;
   suite: 'wpt-css';
+  backend: 'js' | 'wasm';
   target: string;
   passed: number;
   failed: number;
@@ -143,11 +144,13 @@ declare global {
 }
 
 let renderHtmlToJsonImpl: RenderHtmlToJsonFn | null = null;
+let rendererBackend: 'js' | 'wasm';
 let currentCraterHtmlPath: string | null = null;
 export const LOCAL_WPT_RUNTIME_BUILD_COMMAND =
   'moon -C conformance/wpt build --target js --release --warn-list -27-29';
 export function resolveLocalWptRuntimeCandidates(cwd = process.cwd()): string[] {
   return [
+    path.join(cwd, 'conformance/_build/js/release/build/mizchi/crater-conformance/wpt/wpt.js'),
     path.join(cwd, 'conformance/_build/js/release/build/wpt/wpt.js'),
     path.join(cwd, '_build/js/release/build/mizchi/crater-conformance/wpt/wpt.js'),
     path.join(cwd, '_build/js/release/build/wpt/wpt.js'),
@@ -793,26 +796,32 @@ async function initCraterRenderer(): Promise<void> {
   if (renderHtmlToJsonImpl) return;
   await configureExternalIntrinsicProviders();
 
-  const shouldRefreshLocalRuntime = process.env.CRATER_WPT_RENDER_WORKER !== '1';
-  try {
-    if (shouldRefreshLocalRuntime) {
-      // Always refresh local runtime first so WPT reflects latest MoonBit changes.
-      execSync(LOCAL_WPT_RUNTIME_BUILD_COMMAND, {
-        stdio: 'ignore',
-        cwd: process.cwd(),
-      });
-    }
-    const mod = await import(resolveLocalWptRuntimeHref());
-    renderHtmlToJsonImpl = mod.renderHtmlToJsonForWpt as RenderHtmlToJsonFn;
-    return;
-  } catch {
-    // Fallback to committed wasm/dist runtime for environments where local build is unavailable.
+  const requested = process.env.CRATER_WPT_BACKEND ?? 'auto';
+  if (!['auto', 'js', 'wasm'].includes(requested)) {
+    throw new Error(`Unsupported CRATER_WPT_BACKEND: ${requested}`);
   }
-
+  if (requested !== 'wasm') {
+    try {
+      if (process.env.CRATER_WPT_RENDER_WORKER !== '1') {
+        execSync(LOCAL_WPT_RUNTIME_BUILD_COMMAND, { stdio: 'pipe' });
+      }
+      const mod = await import(resolveLocalWptRuntimeHref());
+      if (typeof mod.renderHtmlToJsonForWpt !== 'function') {
+        throw new Error('Missing JS export renderHtmlToJsonForWpt');
+      }
+      renderHtmlToJsonImpl = mod.renderHtmlToJsonForWpt;
+      rendererBackend = 'js';
+      return;
+    } catch (error) {
+      if (requested === 'js') throw error;
+      console.warn('WPT JS backend unavailable, loading Wasm:', error);
+    }
+  }
   const mod = await import(LOCAL_WASM_DIST);
   renderHtmlToJsonImpl = (html: string, width: number, height: number) => (
     mod.renderer.renderHtmlToJson(html, width, height)
   );
+  rendererBackend = 'wasm';
 }
 
 // Configuration
@@ -2449,6 +2458,7 @@ function writeShardReport(
   const report: WptCompatShardReport = {
     schemaVersion: 1,
     suite: 'wpt-css',
+    backend: rendererBackend,
     target,
     passed,
     failed,
@@ -2527,6 +2537,7 @@ class CraterLayoutWorkerClient {
   private createWorker(): Worker {
     const worker = new Worker(new URL('./wpt-crater-layout-worker.ts', import.meta.url), {
       execArgv: process.execArgv,
+      env: { ...process.env, CRATER_WPT_BACKEND: rendererBackend },
     });
     worker.on('message', message => {
       this.handleMessage(message as CraterLayoutWorkerResponse);
@@ -2838,5 +2849,8 @@ function isExecutedAsScript(): boolean {
 }
 
 if (isExecutedAsScript()) {
-  main().catch(console.error);
+  main().catch(error => {
+    console.error(error);
+    process.exitCode = 2;
+  });
 }

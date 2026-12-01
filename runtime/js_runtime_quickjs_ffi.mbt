@@ -8490,7 +8490,6 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|         const eventMap = {
   #|           'beforeunloadevent': BeforeUnloadEvent,
   #|           'compositionevent': CompositionEvent,
-  #|           'clipboardevent': ClipboardEvent,
   #|           'customevent': CustomEvent,
   #|           'devicemotionevent': DeviceMotionEvent,
   #|           'deviceorientationevent': DeviceOrientationEvent,
@@ -8505,7 +8504,6 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|           'messageevent': MessageEvent,
   #|           'mouseevent': MouseEvent,
   #|           'mouseevents': MouseEvent,
-  #|           'pointerevent': PointerEvent,
   #|           'storageevent': StorageEvent,
   #|           'svgevents': Event,
   #|           'textevent': TextEvent,

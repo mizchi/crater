@@ -2076,6 +2076,15 @@ test.describe("Crater Playwright adapter package", () => {
       size: 5,
     }));
 
+    // A chooser opened before this wait belongs to the previous click.
+    await page.evaluate(() => {
+      const other = document.createElement("input");
+      other.id = "other-file";
+      other.type = "file";
+      other.multiple = true;
+      document.body.appendChild(other);
+    });
+    await page.locator("#other-file").click();
     const chooserPromise = page.waitForEvent("filechooser");
     await page.locator("#avatar").click();
     const chooser = await chooserPromise;

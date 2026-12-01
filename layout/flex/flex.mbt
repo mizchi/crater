@@ -982,10 +982,35 @@ fn normalize_flattened_flex_text_items(
   items : Array[FlattenedChild],
 ) -> Array[FlattenedChild] {
   let normalized : Array[FlattenedChild] = []
+  // Determine which consecutive text nodes form an anonymous item after
+  // display:contents is flattened. A run of only document whitespace has no box.
+  let mut run_end = 0
+  let mut has_content = false
   for i = 0; i < items.length(); i = i + 1 {
     let item = items[i]
     let node = item.node
-    if !is_collapsible_flex_text_node(node) {
+    if !@node.str_has_prefix(node.id, "#text") {
+      normalized.push(item)
+      continue
+    }
+    if i >= run_end {
+      run_end = i
+      has_content = false
+      while run_end < items.length() &&
+        @node.str_has_prefix(items[run_end].node.id, "#text") {
+        if !has_content {
+          has_content = match items[run_end].node.text {
+            Some(text) => text.iter().any(c => !is_flex_whitespace_char(c))
+            None => true // A measure-only text node supplies its own dimensions.
+          }
+        }
+        run_end += 1
+      }
+    }
+    if !has_content {
+      continue
+    }
+    if !flex_whitespace_collapses(node.style) {
       normalized.push(item)
       continue
     }

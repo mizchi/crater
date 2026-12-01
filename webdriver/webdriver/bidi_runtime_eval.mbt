@@ -2192,6 +2192,11 @@ extern "js" fn js_evaluate_expression(
   #|       });
   #|     };
   #|     globalThis.__bidiDecodeHtmlEntities = decodeHtmlEntities;
+  #|     const rubyStartTags = new Set(["rb", "rtc", "rt", "rp"]);
+  #|     const impliedEndTags = new Set(["dd", "dt", "li", "optgroup", "option", "p", ...rubyStartTags]);
+  #|     const scopeBoundaries = new Set(["applet", "caption", "html", "table", "td", "th", "marquee", "object", "template"]);
+  #|     const closesForRubyStart = (open, incoming) =>
+  #|       impliedEndTags.has(open) && !(open === "rtc" && (incoming === "rt" || incoming === "rp"));
   #|     const parseHTMLFragment = (fragmentHtml, ownerDocument) => {
   #|       const source = String(fragmentHtml || "");
   #|       const root = { _children: [] };
@@ -2228,7 +2233,13 @@ extern "js" fn js_evaluate_expression(
   #|           continue;
   #|         }
   #|         if (token[1] === "/") {
-  #|           if (stack.length > 1) stack.pop();
+  #|           const endName = token.slice(2).match(/^[\w:-]+/)[0].toLowerCase();
+  #|           for (let i = stack.length - 1; i > 0; i--) {
+  #|             if (stack[i].localName === endName) {
+  #|               stack.length = i;
+  #|               break;
+  #|             }
+  #|           }
   #|           continue;
   #|         }
   #|         const selfClosing = token.endsWith("/>");
@@ -2236,6 +2247,16 @@ extern "js" fn js_evaluate_expression(
   #|         if (!tagMatch) continue;
   #|         const rawTagName = tagMatch[1];
   #|         const tagName = rawTagName.toLowerCase();
+  #|         if (rubyStartTags.has(tagName)) {
+  #|           for (let i = stack.length - 1; i > 0; i--) {
+  #|             const open = stack[i].localName;
+  #|             if (scopeBoundaries.has(open)) break;
+  #|             if (open === "ruby") {
+  #|               while (closesForRubyStart(stack[stack.length - 1].localName, tagName)) stack.pop();
+  #|               break;
+  #|             }
+  #|           }
+  #|         }
   #|         const element = createMockElement(tagName);
   #|         element.ownerDocument = ownerDocument;
   #|         const parentNode = stack[stack.length - 1] || null;
@@ -2263,7 +2284,7 @@ extern "js" fn js_evaluate_expression(
   #|           }
   #|         }
   #|         pushNode(stack[stack.length - 1], element);
-  #|         if (!selfClosing && !voidElements.has(tagName)) {
+  #|         if ((!selfClosing || rubyStartTags.has(tagName)) && !voidElements.has(tagName)) {
   #|           stack.push(element);
   #|         }
   #|       }
@@ -4906,7 +4927,8 @@ extern "js" fn js_evaluate_expression(
   #|           'link', 'meta', 'param', 'source', 'track', 'wbr'
   #|         ]);
   #|
-  #|         const parseElement = () => {
+  #|         const nextRubyTag = /<(rb|rtc|rt|rp)(?=[\t\n\f\r />])/iy;
+  #|         const parseElement = (rubyInScope = false) => {
   #|           if (htmlStr[i] !== '<') return null;
   #|           i++; // skip <
   #|
@@ -4957,7 +4979,7 @@ extern "js" fn js_evaluate_expression(
   #|             el.setAttribute(k, v);
   #|           }
   #|
-  #|           if (selfClosing || voidElements.has(tagName)) {
+  #|           if ((selfClosing && !rubyStartTags.has(tagName)) || voidElements.has(tagName)) {
   #|             return el;
   #|           }
   #|
@@ -4994,6 +5016,8 @@ extern "js" fn js_evaluate_expression(
   #|             return el;
   #|           }
   #|
+  #|           const childRubyScope = tagName === "ruby" || (rubyInScope && !scopeBoundaries.has(tagName));
+  #|           const canCloseImplicitly = childRubyScope && impliedEndTags.has(tagName);
   #|           // Parse children
   #|           while (i < len) {
   #|             if (i >= len) break;
@@ -5014,7 +5038,12 @@ extern "js" fn js_evaluate_expression(
   #|             }
   #|
   #|             if (htmlStr[i] === '<') {
-  #|               const child = parseElement();
+  #|               if (canCloseImplicitly) {
+  #|                 nextRubyTag.lastIndex = i;
+  #|                 const incoming = nextRubyTag.exec(htmlStr);
+  #|                 if (incoming && closesForRubyStart(tagName, incoming[1].toLowerCase())) break;
+  #|               }
+  #|               const child = parseElement(childRubyScope);
   #|               if (child && child.nodeType) {
   #|                 el.appendChild(child);
   #|               }

@@ -481,8 +481,31 @@ function removeReftestWaitClass(html: string): string {
   );
 }
 
+// Data documents cannot resolve relative URLs. Keep image resources from the
+// WPT checkout available to both renderers when navigating an XHTML fixture.
+function inlineXhtmlImages(html: string, baseDir: string): string {
+  const imageTag = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<img\s+(?:"[^"]*"|'[^']*'|[^'">])*>/g;
+  const attribute = /(\s+)([\w:.-]+)\s*=\s*(["'])(.*?)\3/gs;
+  return html.replace(imageTag, tag => {
+    if (!tag.startsWith('<img')) return tag;
+    return tag.replace(attribute, (original, space, name, quote, value) => {
+      if (name !== 'src' || !value) return original;
+      const file = resolveLocalResourcePath(baseDir, value);
+      if (!file || !fs.existsSync(file)) return original;
+      const asset = fs.realpathSync(file);
+      const mime = mimeTypeFromPath(asset);
+      if (!asset.startsWith(WPT_ROOT + path.sep) || !mime.startsWith('image/')) return original;
+      const data = fs.readFileSync(asset).toString('base64');
+      return `${space}src=${quote}data:${mime};base64,${data}${quote}`;
+    });
+  });
+}
+
 export function prepareHtmlContent(htmlPath: string): string {
   let htmlContent = fs.readFileSync(htmlPath, 'utf-8');
+  if (htmlPath.endsWith('.xhtml')) {
+    htmlContent = inlineXhtmlImages(htmlContent, path.dirname(htmlPath));
+  }
   htmlContent = inlineExternalCSS(htmlContent, htmlPath);
   htmlContent = inlineStyleTagCss(htmlContent, htmlPath);
   htmlContent = applySimpleScriptDrivenClassMutations(htmlContent);

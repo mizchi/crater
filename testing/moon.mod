@@ -7,7 +7,7 @@ import {
   "mizchi/crater-browser@0.19.2",
   "mizchi/crater-browser-native@0.19.2",
   "mizchi/crater-browser-runtime@0.19.2",
-  "mizchi/css@0.8.0",
+  "mizchi/css@0.8.2",
   "mizchi/crater-dom@0.19.2",
   "mizchi/crater-layout@0.19.2",
 }

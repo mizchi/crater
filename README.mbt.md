@@ -59,8 +59,8 @@ const count = await session.script.evaluate({
 
 | Area | Status |
 |---|---|
-| WebDriver BiDi `session` / `browsingContext` / `script` / `input` / `network` / `storage` | 100% of the WPT subset we gate on |
-| HTML + CSS parsing | 100% local parser tests, 94% [WPT CSS](https://github.com/web-platform-tests/wpt) layout pass rate |
+| WebDriver BiDi | 153/153 subtests in the ten CI quick-suite targets |
+| HTML + CSS parsing | 100% local parser tests, 87.7% [WPT CSS](https://github.com/web-platform-tests/wpt) layout pass rate on the configured JS suite |
 | DOM (`wpt/dom/nodes`) | 100% |
 | Shadow DOM + custom elements | Core surface; full coverage in flight (`compat.web-components-*` scenarios) |
 | Cookie jar (Set-Cookie / SameSite / partitioned storage) | Spec-conformant for the http-only path |
@@ -105,46 +105,49 @@ Full design documents live under `docs/superpowers/specs/`:
 
 ### Web Platform Tests (CSS)
 
-Pass rates measured by the layout-tree-compare runner (`scripts/wpt-runner.ts`):
+The layout-tree comparison ran on 2026-12-02 with Chromium 159.0.8154.6 and WPT revision `b6d0fe87`. Each backend ran the same 28 modules from `wpt.json`.
 
-| Module | Passed | Total | Rate |
-|--------|--------|-------|------|
-| css-flexbox | 282 | 289 | 97.6% |
-| css-grid | 32 | 33 | 97.0% |
-| css-tables | 30 | 32 | 93.8% |
-| css-display | 79 | 79 | 100.0% |
-| css-box | 30 | 30 | 100.0% |
-| css-sizing | 83 | 94 | 88.3% |
-| css-align | 37 | 44 | 84.1% |
-| css-position | 83 | 84 | 98.8% |
-| css-overflow | 214 | 243 | 88.1% |
-| css-contain | 283 | 303 | 93.4% |
-| css-variables | 107 | 107 | 100.0% |
-| filter-effects | 98 | 106 | 92.5% |
-| compositing | 2 | 2 | 100.0% |
-| css-logical | 5 | 5 | 100.0% |
-| css-content | 1 | 2 | 50.0% |
-| css-multicol | 4 | 4 | 100.0% |
-| css-break | 26 | 27 | 96.3% |
-| css-color | 30 | 30 | 100.0% |
-| css-backgrounds | 74 | 80 | 92.5% |
-| css-transforms | 2 | 2 | 100.0% |
-| css-writing-modes | 17 | 27 | 63.0% |
-| css-pseudo | 1 | 1 | 100.0% |
-| css-borders | 4 | 5 | 80.0% |
+| Module | JS passed | Wasm passed | Total |
+|---|---:|---:|---:|
+| css-flexbox | 278 | 267 | 289 |
+| css-grid | 31 | 31 | 33 |
+| css-tables | 24 | 28 | 32 |
+| css-display | 64 | 57 | 79 |
+| css-box | 30 | 30 | 30 |
+| css-sizing | 85 | 85 | 94 |
+| css-align | 39 | 39 | 44 |
+| css-position | 84 | 84 | 84 |
+| css-overflow | 232 | 209 | 243 |
+| css-contain | 281 | 273 | 303 |
+| css-variables | 107 | 107 | 107 |
+| filter-effects | 101 | 94 | 106 |
+| compositing | 2 | 2 | 2 |
+| css-logical | 1 | 1 | 5 |
+| css-content | 1 | 1 | 2 |
+| css-multicol | 4 | 4 | 4 |
+| css-break | 24 | 24 | 27 |
+| css-color | 30 | 30 | 30 |
+| css-backgrounds | 74 | 74 | 80 |
+| css-transforms | 2 | 2 | 2 |
+| css-writing-modes | 17 | 17 | 27 |
+| css-pseudo | 1 | 1 | 1 |
+| css-borders | 4 | 4 | 5 |
+| css-ruby | 29 | 28 | 100 |
+| css-text | 15 | 15 | 35 |
+| css-inline | 10 | 10 | 11 |
+| css-values | 36 | 36 | 46 |
+| css-images | 6 | 6 | 7 |
+| **Total** | **1612 (88.2%)** | **1559 (85.3%)** | **1828** |
 
-Module-level pass / fail counts are pinned in `tests/wpt-baselines/<module>.env`; CI fails if the count regresses. See `pkspec spec --goals specs/crater.pkl specs/tasks.Test.pkl` for per-goal coverage.
+PR CI checks each JS module against its floor in `tests/wpt-baselines/`. The scheduled Wasm job publishes a separate comparison. To repeat either run locally, build Wasm with `just build-wasm && just transpile-wasm`, then run `CRATER_WPT_BACKEND=js pnpm exec tsx scripts/wpt-runner.ts --all --workers 4` with `js` or `wasm`.
+
+### DOM and Shadow DOM
+
+The required DOM runner passed 9,276/9,276 DOM subtests, 172/172 curated Shadow DOM subtests and 20/20 SVG subtests on the same WPT revision.
 
 ### WebDriver BiDi
 
-| Profile | Passed | Total |
-|---|---|---|
-| `wpt/webdriver` (strict subset) | 277 | 277 |
-| `session` | 130 | 130 |
-| `browsing_context` | 1008 | 1008 |
-| `script` | 1025 | 1025 |
-| `input` | 708 | 708 |
-| `network` | 1389 | 1389 |
+The ten CI quick-suite targets passed 153/153 subtests on 2026-12-01. They cover errors, session, browsing context and script. The browser and Playwright adapter suites passed 189/189 cases on 2026-12-02, including ruby parsing during navigation and fragment insertion. The strict profile can also be run locally.
 
 ```bash
 pkf run wpt           # CSS + DOM + WebDriver BiDi
@@ -155,12 +158,7 @@ just wpt-webdriver-profile strict
 
 Crater's layout engine is a MoonBit port of [Taffy](https://github.com/DioxusLabs/taffy):
 
-| Module | Passed | Total | Rate |
-|---|---|---|---|
-| Flexbox | 543 | 609 | 89.2% |
-| Block | 204 | 226 | 90.3% |
-| Grid | 268 | 331 | 81.0% |
-| **Total** | **1015** | **1166** | **87.0%** |
+The current generated suite passes 1,029/1,030 cases. The remaining case is `taffy/bevy_issue_9530` (360 px vs 420 px expected). Run `just test-taffy` to reproduce.
 
 ### Visual regression vs Chromium
 

@@ -3,7 +3,7 @@ name = "mizchi/crater-core"
 version = "0.19.2"
 
 import {
-  "mizchi/css@0.8.0",
+  "mizchi/css@0.8.2",
 }
 
 repository = "https://github.com/mizchi/crater"

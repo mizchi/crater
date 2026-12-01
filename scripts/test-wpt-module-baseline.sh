@@ -38,7 +38,7 @@ log_file="$(mktemp)"
 trap 'rm -f "$log_file"' EXIT
 
 set +e
-TERM=dumb npx tsx scripts/wpt-runner.ts "$module" >"$log_file" 2>&1
+CRATER_WPT_BACKEND=js TERM=dumb npx tsx scripts/wpt-runner.ts "$module" >"$log_file" 2>&1
 wpt_exit=$?
 set -e
 

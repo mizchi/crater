@@ -299,12 +299,11 @@ scenarios {
     id = "wpt.dom-contract"
     name = "WPT DOM compatibility is tracked"
     description =
-      "WPT DOM runner coverage should become a pkspec-linked compatibility contract once the stable subset is agreed."
+      "CI requires passing DOM nodes, SVG and the curated Shadow DOM assertions in the QuickJS mock DOM runner."
     tags { "spec"; "wpt"; "dom" }
     severity = "major"
-    reviewStatus = "draft"
+    reviewStatus = "approved"
     contributes { "goal.dom-compat" }
-    openQuestions { "Which WPT DOM subset is stable enough to require in every local check?" }
   }
   new {
     id = "studio.e2e-comparison"
@@ -360,10 +359,10 @@ scenarios {
     id = "compat.css-images-baseline"
     name = "css-images WPT module baseline is enabled"
     description =
-      "Promote css-images from manual baseline measurement (currently 93% pass) into wpt-config. See GitHub issue #65 for measurement scope and #68 for the gradient-with-border outlier."
+      "The layout runner measures seven gradient fixtures, with a floor of six passes. Chromium pixel comparisons cover gradients-with-border and body sibling-index."
     tags { "wpt"; "css"; "baseline"; "issue:65"; "issue:68" }
     severity = "major"
-    reviewStatus = "draft"
+    reviewStatus = "approved"
     contributes { "goal.css-compat" }
   }
   new {
@@ -669,7 +668,7 @@ scenarios {
     id = "compat.css-ruby-baseline"
     name = "css-ruby WPT module baseline is established"
     description =
-      "Measure and pin a per-module pass-rate baseline for the css-ruby WPT module. css-ruby is enabled in wpt.json with a dedicated modulePrefixes [\"\"] entry that exposes the full suite (the global includePrefixes filter matches no ruby fixtures), the test count (100), pass count (26), and failure count (74) are pinned in tests/wpt-baselines/css-ruby.env, and scripts/test-wpt-module-baseline.sh fails CI when the count regresses. The 74 baseline failures cluster on ruby annotation (rt) box positioning and ruby-base inline sizing that Crater's inline ruby model does not yet reproduce; closing those gaps is follow-up work. Source: TODO Now (P0), GitHub issue #158."
+      "Measure and pin a per-module pass-rate baseline for the css-ruby WPT module. css-ruby is enabled in wpt.json with a dedicated modulePrefixes [\"\"] entry that exposes the full suite (the global includePrefixes filter matches no ruby fixtures), the test count (100), pass count (29), and failure count (71) are pinned in tests/wpt-baselines/css-ruby.env, and scripts/test-wpt-module-baseline.sh fails CI when the count regresses. The 71 baseline failures cluster on ruby annotation (rt) box positioning and ruby-base inline sizing that Crater's inline ruby model does not yet reproduce; closing those gaps is follow-up work. Source: TODO Now (P0), GitHub issue #158."
     tags { "wpt"; "css"; "baseline"; "todo:now"; "issue:158" }
     severity = "major"
     reviewStatus = "approved"

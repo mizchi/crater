@@ -368,6 +368,7 @@ type CraterNetworkEventPayload =
   };
 
 type CraterFileChooserEventPayload = {
+  id: string;
   selector: string;
   multiple: boolean;
 };
@@ -724,6 +725,7 @@ function adapterDomActionsExpr(): string {
           globalThis.__craterFileChooserEvents = [];
         }
         globalThis.__craterFileChooserEvents.push({
+          id: Math.random().toString(36).slice(2),
           selector: "[data-crater-filechooser-id=\\"" + chooserId + "\\"]",
           multiple: Boolean(element.multiple) ||
             (typeof element.hasAttribute === "function" && element.hasAttribute("multiple")) ||
@@ -6566,12 +6568,13 @@ export class CraterBidiPage {
   private async waitForFileChooserEvent(
     options: CraterWaitForEventOptions,
   ): Promise<CraterFileChooser> {
-    const startIndex = 0;
+    let cursor = await this.evaluate<string | null>("globalThis.__craterFileChooserEvents?.at(-1)?.id ?? null");
     const timeout = this.timeoutOrDefault(options.timeout, 3000);
     const polling = 30;
     const start = Date.now();
     while (Date.now() - start < timeout) {
-      const events = await this.fileChooserEventsSince(startIndex);
+      const events = await this.fileChooserEventsSince(cursor);
+      if (events.length) cursor = events[events.length - 1].id;
       for (const event of events) {
         const payload = this.fileChooserPageEventPayload(event);
         if (!options.predicate || await options.predicate(payload)) {
@@ -6796,13 +6799,17 @@ export class CraterBidiPage {
     pending.resolveEnd(payload);
   }
 
-  private async fileChooserEventsSince(index: number): Promise<CraterFileChooserEventPayload[]> {
+  private async fileChooserEventsSince(cursor: number | string | null): Promise<CraterFileChooserEventPayload[]> {
     const raw = await this.evaluate<string>(
       `(() => {
         const events = Array.isArray(globalThis.__craterFileChooserEvents)
           ? globalThis.__craterFileChooserEvents
           : [];
-        return JSON.stringify(events.slice(${index}));
+        const cursor = ${JSON.stringify(cursor)};
+        // A navigation starts a new queue. An event from the previous page is absent.
+        const start = typeof cursor === "number" ? cursor
+          : cursor === null ? 0 : events.findIndex(event => event.id === cursor) + 1;
+        return JSON.stringify(events.slice(start));
       })()`,
     );
     return JSON.parse(raw) as CraterFileChooserEventPayload[];

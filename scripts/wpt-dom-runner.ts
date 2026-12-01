@@ -1507,8 +1507,6 @@ function getDomTestFiles(): string[] {
 
   for (const dir of TEST_DIRS) {
     const fullDir = path.join(process.cwd(), dir);
-    if (!fs.existsSync(fullDir)) continue;
-
     const dirFiles = fs
       .readdirSync(fullDir)
       .filter((f) => f.endsWith('.html'))
@@ -1533,8 +1531,6 @@ function getTestFilesByCategory(category: string): string[] {
 
   for (const dir of dirs) {
     const fullDir = path.join(process.cwd(), dir);
-    if (!fs.existsSync(fullDir)) continue;
-
     const dirFiles = fs
       .readdirSync(fullDir)
       .filter((f) => f.endsWith('.html'))
@@ -1577,9 +1573,7 @@ const SHADOW_TESTS = [
 
 function getShadowTestFiles(): string[] {
   const dir = path.join(process.cwd(), 'wpt/shadow-dom');
-  return SHADOW_TESTS.map((name) => path.join(dir, name)).filter((f) =>
-    fs.existsSync(f),
-  );
+  return SHADOW_TESTS.map((name) => path.join(dir, name));
 }
 
 // List available tests
@@ -1684,7 +1678,7 @@ async function main(): Promise<void> {
   let testFiles: string[] = [];
 
   if (args[0] === '--all') {
-    testFiles = getDomTestFiles();
+    testFiles = [...getDomTestFiles(), ...getShadowTestFiles()];
   } else if (args[0] === '--svg') {
     testFiles = getTestFilesByCategory('svg');
   } else if (args[0] === '--dom') {
@@ -1764,4 +1758,7 @@ async function main(): Promise<void> {
   process.exit(totalFailed + totalErrors > 0 ? 1 : 0);
 }
 
-main().catch(console.error);
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

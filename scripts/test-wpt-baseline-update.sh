@@ -3,12 +3,15 @@ set -euo pipefail
 
 baseline_file="tests/wpt-baseline.env"
 log_file="$(mktemp)"
-trap 'rm -f "$log_file"' EXIT
+report_file="$(mktemp)"
+trap 'rm -f "$log_file" "$report_file"' EXIT
 
 set +e
-TERM=dumb npx tsx scripts/wpt-runner.ts --all >"$log_file" 2>&1
+CRATER_WPT_BACKEND=js TERM=dumb npx tsx scripts/wpt-runner.ts --all --json "$report_file" >"$log_file" 2>&1
 wpt_exit=$?
 set -e
+
+node scripts/check-wpt-baselines.mjs --backend js --expect all --coverage-only "$report_file"
 
 summary="$(rg 'Summary: [0-9]+ passed, [0-9]+ failed' "$log_file" | tail -n 1 || true)"
 if [ -z "$summary" ]; then
