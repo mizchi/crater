@@ -184,11 +184,8 @@ jobs:
       - name: Run native facade smoke
         run: moon -C browser/native test -p mizchi/crater-browser-native --target native -j 1
 
-      - name: Run native V8 runtime smoke
-        run: moon -C browser/native test -p mizchi/crater-browser-native/js_v8 -f js_runtime_v8_wbtest.mbt --target native -j 1
-
-      - name: Run native V8 DOM/snapshot smoke
-        run: moon -C browser/native test -p mizchi/crater-browser-native/js_v8 -f js_runtime_v8_dom_wbtest.mbt --target native -j 1
+      - name: Run native V8 runtime and DOM tests
+        run: just test-native-v8
 
       - name: Run tests
         run: just test-js
