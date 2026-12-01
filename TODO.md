@@ -97,6 +97,7 @@ scenario 化していない (contract として書く粒度ではない) もの�
 - CSS 変数は両バックエンドで 107/107。公開版 `mizchi/css` は 0.8.2 を採用。0.8.3 の宣言間で border 幅が消える問題は上流で修正しマージ済み。修正版とのローカル結合では JS は 1614/1828（背景がさらに 2 件改善）。公開後に依存を更新する。[mizchi/css#16](https://github.com/mizchi/css/pull/16)
 - CI が選ぶ VRT 145 件では 141 件が画像差の許容範囲内、保存済み基準からの後退は 0 件。XHTML を正しい MIME で読み込み、flex の匿名アイテムで整形済み空白を保持するよう修正。`flexbox-whitespace-handling-002.xhtml` の差分率は 5.69% から 0.37% に改善した（上限 2.88%）。
 - ruby の終了タグ省略と注釈の既定フォントサイズを修正し、JS は 29/100、Wasm は 28/100。次は注釈の位置とベースの幅、text (15/35)、writing-modes (17/27) を確認する。open shadow 内での file chooser は Chromium と一致した。フォームでは次に form-associated custom elements と IME の fixture を拡張する。
+- 性能の同一ホスト A/B では、大規模描画 `render_large_2k5` の中央値が 15.73 ms から 16.97 ms（+7.9%）、スレッド CPU 時間が +4.6%。大画像の p95 も 17 回の再測定で +48.2%。次回は専用ランナーで大規模描画と画像系の処理を再計測する。[全測定値](benchmarks/BASELINE.md#ruby-flex-whitespace-and-dependency-updates-2026-12-02)
 
 ## Recently landed (2026-06-07 セッション)
 

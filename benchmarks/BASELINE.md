@@ -1277,3 +1277,177 @@ So the fix belongs where the duplication is created, not behind a cache: flex
 answering `compute_min_content_main_size` with a full child layout that
 `compute_nested` then immediately repeats. Removing that second walk is free of
 retention because there is nothing to retain.
+
+## Browser compatibility and rendering (2026-12-02)
+
+Base revision `f529efc9` and the compatibility changes were built in separate worktrees on the same Ryzen 7 7700, Linux x86-64 (WSL2), with Node 24.7.0 and MoonBit CLI 0.1.20261126. The two variants used logical CPUs 2–5, the same fixtures, and alternating order. All durations below are wall-clock milliseconds unless labelled otherwise.
+
+The March 30 saved p50 is included to show movement since the last component and CLI baseline. All 21 component and 6 CLI p50 values exceeded their March relative budgets in both December builds. The saved CLI ran on macOS with Node 24.12.0. A March checkout uses a manifest format the current compiler rejects, so the March-to-December difference includes changes in the build and measurement environment.
+
+### CLI and component VRT
+
+CLI uses two warmups and nine measured invocations per variant, validating the output artifact on each run. Component VRT uses one warmup and five measured suites per variant. Its percentiles summarize per-suite means, so with five measurements its p95 is the slowest suite mean. The repository thresholds are defined in `benchmarks/scripts/{component-vrt,crater-cli}-bench-baseline.mjs`.
+
+| Metric | March p50 | Parent p50 | Change p50 | Δ p50 | Parent p95 | Change p95 | Δ p95 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `crater_cli_landmarks_selector_s` | 67.97 | 145.82 | 149.59 | +2.6% | 151.36 | 155.66 | +2.8% |
+| `crater_cli_landmarks_selector_m` | 66.44 | 154.00 | 150.41 | -2.3% | 168.07 | 184.09 | +9.5% |
+| `crater_cli_layout_selector_s` | 100.37 | 188.39 | 185.30 | -1.6% | 229.33 | 191.45 | -16.5% |
+| `crater_cli_layout_selector_m` | 114.01 | 213.43 | 213.23 | -0.1% | 231.21 | 221.59 | -4.2% |
+| `crater_cli_image_selector_s_file` | 130.31 | 220.57 | 226.42 | +2.7% | 230.34 | 239.40 | +3.9% |
+| `crater_cli_image_selector_m_file` | 245.61 | 295.78 | 291.65 | -1.4% | 305.31 | 304.38 | -0.3% |
+| `component_landmarks_xs` | 0.047 | 0.074 | 0.137 | +84.0% | 0.126 | 0.224 | +77.7% |
+| `component_landmarks_s` | 0.104 | 0.187 | 0.381 | +103.8% | 0.582 | 0.586 | +0.8% |
+| `component_landmarks_m` | 0.393 | 0.685 | 0.966 | +41.1% | 1.66 | 1.88 | +13.3% |
+| `component_landmarks_l` | 0.579 | 1.17 | 1.35 | +15.4% | 3.14 | 3.12 | -0.6% |
+| `component_layout_xs` | 1.58 | 20.19 | 14.58 | -27.8% | 32.11 | 27.35 | -14.8% |
+| `component_layout_s` | 4.34 | 31.91 | 24.93 | -21.9% | 48.36 | 47.64 | -1.5% |
+| `component_layout_m` | 24.94 | 63.00 | 64.95 | +3.1% | 108.86 | 91.48 | -16.0% |
+| `component_layout_l` | 33.72 | 65.49 | 100.39 | +53.3% | 140.29 | 126.30 | -10.0% |
+| `component_image_xs` | 2.74 | 17.74 | 18.78 | +5.9% | 35.75 | 28.62 | -19.9% |
+| `component_image_s` | 7.86 | 38.47 | 40.92 | +6.4% | 50.41 | 62.44 | +23.9% |
+| `component_image_m` | 36.26 | 86.32 | 110.40 | +27.9% | 195.74 | 164.05 | -16.2% |
+| `component_image_l` | 49.30 | 205.22 | 219.29 | +6.9% | 239.37 | 246.87 | +3.1% |
+| `component_phase_node_layout_m` | 22.04 | 52.23 | 47.79 | -8.5% | 99.45 | 87.17 | -12.3% |
+| `component_phase_extract_m` | 0.00014 | 0.000222 | 0.000275 | +23.9% | 0.000527 | 0.000558 | +6.0% |
+| `component_phase_layout_serialize_m` | 0.075 | 0.106 | 0.141 | +32.7% | 0.299 | 0.208 | -30.6% |
+| `component_phase_aom_build_m` | 0.246 | 0.349 | 0.661 | +89.5% | 0.978 | 0.869 | -11.1% |
+| `component_phase_landmark_extract_m` | 0.00108 | 0.00315 | 0.00472 | +49.8% | 0.00611 | 0.00832 | +36.2% |
+| `component_phase_landmark_serialize_m` | 0.00019 | 0.000271 | 0.000407 | +50.0% | 0.000631 | 0.000685 | +8.6% |
+| `component_phase_paint_m` | 0.018 | 0.097 | 0.147 | +50.8% | 0.301 | 0.202 | -33.1% |
+| `component_phase_raster_m` | 9.01 | 14.36 | 20.74 | +44.4% | 33.49 | 40.21 | +20.1% |
+| `component_phase_encode_m` | 3.06 | 26.51 | 19.59 | -26.1% | 45.64 | 25.97 | -43.1% |
+
+All six CLI workloads stayed within their same-machine relative p50 and p95 budgets. For component VRT, 13 of 21 exceeded their relative p50 budget and three exceeded p95. Run-to-run variation was substantial. For example the parent component layout L suite means ranged from 43.86 to 140.29 ms. The generated component benchmark bundles differ only in the default-display switch for `rp`. The measured fixtures contain no `rp` elements.
+
+### Renderer microbenchmarks
+
+Nine interleaved runs per variant using `benchmarks/scripts/ab-bench.mjs`. Parser measurements provide controls for the renderer change.
+
+| Metric | Parent (ms) | Change (ms) | Δ |
+|---|---:|---:|---:|
+| `render_large_2k5` | 31.71 | 36.05 | +13.7% |
+| `layout_only_dash` | 1.34 | 1.83 | +37.1% |
+| `parse_simple_10` | 0.00651 | 0.00629 | -3.3% |
+| `parse_simple_100` | 0.064 | 0.058 | -8.5% |
+| `parse_simple_500` | 0.317 | 0.327 | +3.1% |
+| `parse_simple_1000` | 0.589 | 0.582 | -1.3% |
+
+### CPU-time controls
+
+Six permutations of parent, change, and a second instance of the parent bundle ran in one Node process after warmup. The standard MoonBit benchmark driver used the calling thread’s CPU clock for this diagnostic. Each table entry is the median of per-run medians. CPU time excludes time spent waiting for the host scheduler and excludes other V8 threads. The wall-clock budgets above remain the acceptance criterion.
+
+| Metric | Parent (ms) | Change (ms) | Parent control (ms) | Change vs parent | Control vs parent |
+|---|---:|---:|---:|---:|---:|
+| `component_landmarks_s` | 0.229 | 0.236 | 0.227 | +3.1% | -0.8% |
+| `component_layout_l` | 46.40 | 40.75 | 41.03 | -12.2% | -11.6% |
+| `component_image_m` | 80.61 | 76.60 | 73.93 | -5.0% | -8.3% |
+| `component_phase_aom_build_m` | 0.488 | 0.496 | 0.505 | +1.5% | +3.4% |
+| `component_phase_paint_m` | 0.096 | 0.104 | 0.104 | +7.7% | +7.7% |
+| `component_phase_raster_m` | 13.84 | 13.89 | 13.67 | +0.4% | -1.2% |
+| `render_large_2k5` | 7.04 | 6.77 | 7.11 | -3.7% | +1.0% |
+| `layout_only_dash` | 0.463 | 0.463 | 0.448 | +0.1% | -3.1% |
+| `parse_simple_1000` | 0.433 | 0.422 | 0.440 | -2.7% | +1.6% |
+
+The thread-clock sweep did not reproduce the wall-clock increases for the two flagged renderer cases. The largest increase among the six component controls was paint M (+7.7%). The identical-parent control moved by the same amount. The standard component gate is still over budget. Repeat the wall-clock comparison on a quiet runner before attributing a regression to the compatibility changes.
+
+The standard suites can be repeated with `node benchmarks/scripts/component-vrt-bench-baseline.mjs check` and `node benchmarks/scripts/crater-cli-bench-baseline.mjs check`. For the renderer build both worktrees using `moon -C benchmarks bench -p mizchi/crater-benchmarks --target js --build-only`, then pass their package output directories to `ab-bench.mjs --before DIR --after DIR --filter parse_simple --filter layout_only_dash --filter render_large_2k5 --reps 9`.
+
+## Ruby, flex whitespace and dependency updates (2026-12-02)
+
+The before build includes the preceding browser compatibility changes on top of `f529efc9`. The after build adds ruby and flex whitespace handling and updates the released packages, including `mizchi/css 0.8.2`, `mizchi/layout 0.2.2` and `mizchi/font 0.8.0`. Both ran on the same Ryzen 7 7700 under WSL2, Node 24.7.0 and MoonBit CLI 0.1.20261126. The CLI executable changed from 2,279,369 to 2,238,841 bytes.
+
+The initial wall-clock measurements used logical CPUs 2–5 and alternated the order of the two builds between rounds. The CLI ran two warmups and nine measured invocations per fixture and validated each output. Component VRT ran one warmup and five measured invocations per fixture, each in a fresh Node process. Its percentiles summarize invocation means. With five samples its p95 is the maximum. The preceding section ran all component fixtures in a shared process, so use the columns within this comparison to evaluate the update. Other workloads were active on the host during this sweep. The follow-up samples and thread-clock controls help assess scheduling variance. All durations below are milliseconds.
+
+| Workload | Before p50 | After p50 | Δ p50 | Before p95 | After p95 | Δ p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| `crater_cli_landmarks_selector_s` | 1118.39 | 1762.88 | +57.6% | 2892.89 | 3652.63 | +26.3% |
+| `crater_cli_landmarks_selector_m` | 1288.88 | 1539.69 | +19.5% | 3763.50 | 3323.64 | -11.7% |
+| `crater_cli_layout_selector_s` | 2191.05 | 1937.08 | -11.6% | 3171.97 | 4208.10 | +32.7% |
+| `crater_cli_layout_selector_m` | 2184.53 | 1571.35 | -28.1% | 5274.66 | 3939.27 | -25.3% |
+| `crater_cli_image_selector_s_file` | 2398.74 | 2323.83 | -3.1% | 6265.36 | 5692.83 | -9.1% |
+| `crater_cli_image_selector_m_file` | 2962.68 | 3923.38 | +32.4% | 7886.12 | 7631.64 | -3.2% |
+| `component_landmarks_xs` | 0.360 | 0.167 | -53.6% | 0.601 | 2.46 | +309.0% |
+| `component_landmarks_s` | 1.28 | 0.867 | -32.4% | 1.53 | 1.62 | +6.5% |
+| `component_landmarks_m` | 2.31 | 2.12 | -8.5% | 26.24 | 25.61 | -2.4% |
+| `component_landmarks_l` | 4.13 | 3.94 | -4.6% | 21.21 | 29.40 | +38.6% |
+| `component_layout_xs` | 55.38 | 46.38 | -16.2% | 61.95 | 61.80 | -0.2% |
+| `component_layout_s` | 66.98 | 67.11 | +0.2% | 149.82 | 174.79 | +16.7% |
+| `component_layout_m` | 129.77 | 105.52 | -18.7% | 380.82 | 215.21 | -43.5% |
+| `component_layout_l` | 133.80 | 137.15 | +2.5% | 426.86 | 218.72 | -48.8% |
+| `component_image_xs` | 28.24 | 28.82 | +2.1% | 77.89 | 71.54 | -8.1% |
+| `component_image_s` | 58.53 | 65.65 | +12.2% | 96.06 | 97.74 | +1.7% |
+| `component_image_m` | 205.66 | 199.19 | -3.2% | 239.46 | 254.65 | +6.3% |
+| `component_image_l` | 253.73 | 375.84 | +48.1% | 426.39 | 625.74 | +46.8% |
+| `component_phase_node_layout_m` | 145.12 | 132.50 | -8.7% | 178.74 | 140.94 | -21.1% |
+| `component_phase_extract_m` | 0.000406 | 0.00031 | -23.7% | 0.000659 | 0.000768 | +16.4% |
+| `component_phase_layout_serialize_m` | 0.251 | 0.278 | +11.0% | 0.376 | 0.321 | -14.5% |
+| `component_phase_aom_build_m` | 1.30 | 1.44 | +10.9% | 1.59 | 2.82 | +77.4% |
+| `component_phase_landmark_extract_m` | 0.00662 | 0.00952 | +44.0% | 0.023 | 0.024 | +3.2% |
+| `component_phase_landmark_serialize_m` | 0.00066 | 0.000581 | -12.0% | 0.00171 | 0.0019 | +10.8% |
+| `component_phase_paint_m` | 0.239 | 0.278 | +16.4% | 0.776 | 0.801 | +3.3% |
+| `component_phase_raster_m` | 26.99 | 28.87 | +7.0% | 59.31 | 39.37 | -33.6% |
+| `component_phase_encode_m` | 36.11 | 33.31 | -7.8% | 55.76 | 44.41 | -20.4% |
+
+Against the same-machine before build, 3/6 CLI cases exceeded their relative p50 budget and 2/6 exceeded p95. For components, 6/21 exceeded p50 and 5/21 exceeded p95. Against the saved March baseline, 6/6 CLI and 21/21 component p50s exceeded their budgets. Both December builds also exceeded their absolute p50 and p95 ceilings on all six CLI fixtures and 12 component fixtures. The March CLI used macOS and a different Node version. The saved thresholds retain their original values.
+
+### CLI repeat
+
+The repeat used logical CPUs 8–11, two warmups and 17 fresh invocations per build. The CLI harness linearly interpolates p95 between adjacent ranked invocations.
+
+| Workload | Before p50 | After p50 | Δ p50 | Before p95 | After p95 | Δ p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| `crater_cli_landmarks_selector_s` | 533.79 | 459.47 | -13.9% | 721.08 | 876.60 | +21.6% |
+| `crater_cli_landmarks_selector_m` | 439.88 | 465.10 | +5.7% | 869.11 | 896.94 | +3.2% |
+| `crater_cli_layout_selector_s` | 655.98 | 710.66 | +8.3% | 1182.28 | 1156.03 | -2.2% |
+| `crater_cli_layout_selector_m` | 652.51 | 856.17 | +31.2% | 1225.74 | 1248.34 | +1.8% |
+| `crater_cli_image_selector_s_file` | 887.88 | 833.16 | -6.2% | 1396.48 | 1253.41 | -10.2% |
+| `crater_cli_image_selector_m_file` | 1005.53 | 1036.99 | +3.1% | 1738.17 | 1517.89 | -12.7% |
+
+During the same repeat, each CLI process recorded its user and system CPU time at exit. Each table entry is the median across the 17 measured invocations.
+
+| Workload | Before CPU | After CPU | Δ |
+|---|---:|---:|---:|
+| `crater_cli_landmarks_selector_s` | 318.69 | 331.86 | +4.1% |
+| `crater_cli_landmarks_selector_m` | 321.96 | 349.49 | +8.6% |
+| `crater_cli_layout_selector_s` | 407.91 | 413.38 | +1.3% |
+| `crater_cli_layout_selector_m` | 485.98 | 511.36 | +5.2% |
+| `crater_cli_image_selector_s_file` | 573.94 | 587.38 | +2.3% |
+| `crater_cli_image_selector_m_file` | 719.82 | 760.18 | +5.6% |
+
+### Component repeat
+
+A separate 17-round sweep on logical CPUs 8–11 repeated the two largest p50 increases and the two largest p95 increases. Nearest-rank p95 is the maximum of these 17 samples.
+
+| Workload | Before p50 | After p50 | Δ p50 | Before p95 | After p95 | Δ p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| `component_landmarks_xs` | 0.070 | 0.068 | -3.2% | 0.143 | 0.177 | +23.5% |
+| `component_image_l` | 144.80 | 153.84 | +6.2% | 224.94 | 333.34 | +48.2% |
+| `component_phase_landmark_extract_m` | 0.00284 | 0.00324 | +14.0% | 0.00409 | 0.00502 | +22.6% |
+| `component_phase_aom_build_m` | 0.390 | 0.398 | +2.0% | 0.915 | 0.694 | -24.1% |
+
+### Renderer and thread-clock controls
+
+The renderer used nine interleaved repetitions of `ab-bench.mjs`, reversing the build order between rounds. Each result is the median of the per-run medians.
+
+| Workload | Before | After | Δ |
+|---|---:|---:|---:|
+| `render_large_2k5` | 15.73 | 16.97 | +7.9% |
+| `layout_only_dash` | 0.535 | 0.546 | +2.1% |
+| `pipeline_current` | 0.530 | 0.533 | +0.5% |
+| `parse_simple_1000` | 0.384 | 0.381 | -0.6% |
+
+Thread-clock controls used logical CPUs 0–1 and six permutations of before, after and a second instance of the before bundle. Times measure CPU consumed by the calling thread. The standard acceptance budgets use wall-clock time.
+
+| Workload | Before | After | Identical before control | Δ after | Δ control |
+|---|---:|---:|---:|---:|---:|
+| `pipeline_current` | 0.765 | 0.713 | 0.729 | -6.9% | -4.8% |
+| `render_large_2k5` | 17.53 | 18.34 | 17.76 | +4.6% | +1.3% |
+| `parse_simple_1000` | 0.662 | 0.659 | 0.659 | -0.4% | -0.4% |
+| `layout_only_dash` | 0.923 | 0.927 | 0.834 | +0.5% | -9.6% |
+| `component_landmarks_s` | 0.279 | 0.271 | 0.271 | -2.9% | -2.9% |
+| `component_image_xs` | 7.20 | 7.24 | 7.04 | +0.5% | -2.3% |
+| `component_image_m` | 75.16 | 74.55 | 76.11 | -0.8% | +1.3% |
+| `component_phase_aom_build_m` | 0.579 | 0.572 | 0.595 | -1.3% | +2.7% |
+
+Large-tree rendering took 7.9% longer by wall time and 4.6% more thread CPU time. The large image component exceeded its p95 budget on both sweeps (+46.8% and +48.2%). In the CLI repeat, all six p95s held their relative budgets. One p50 exceeded its budget (medium layout, +31.2%), and process CPU medians increased by 1.3–8.6% across the six cases. The large-tree and image measurements warrant follow-up on a quiet runner.
