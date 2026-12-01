@@ -22,7 +22,7 @@ test "webgpu driver forwards a flushed command stream to the hooks" {
     [255, 0, 0, 255],
   )
   let queue = @gfx.new_simple_command_queue()
-  queue.enqueue_draw_triangles(command)
+  @gfx.CommandQueue::enqueue_draw_triangles(queue, command)
   @gfx.flush_commands(driver, queue, false)
   inspect(sink.initialized, content="true")
   inspect(sink.begin_count, content="1")

@@ -1,6 +1,6 @@
 import {
-  "mizchi/js_deno" @deno,
   "mizchi/crater-webdriver-bidi/webdriver",
+  "moonbitlang/core/env",
   "moonbitlang/core/json",
 }
 

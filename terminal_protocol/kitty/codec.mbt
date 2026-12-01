@@ -117,7 +117,7 @@ pub fn encode_delete_placement(
 }
 
 ///|
-pub async fn[T : @io.Writer] write_indexed_pixels_to_kitty(
+pub async fn[T : @io.TextWriter] write_indexed_pixels_to_kitty(
   writer : T,
   width : Int32,
   height : Int32,

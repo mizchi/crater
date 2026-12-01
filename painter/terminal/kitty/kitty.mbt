@@ -105,7 +105,7 @@ pub fn encode_rgba_base64_to_kitty_image(
 }
 
 ///|
-pub async fn[T : @io.Writer] write_kitty(
+pub async fn[T : @io.TextWriter] write_kitty(
   writer : T,
   fb : @raster.Framebuffer,
   palette : @raster.DynamicPalette,
@@ -137,7 +137,7 @@ pub fn render_svg_to_kitty(
 }
 
 ///|
-pub async fn[T : @io.Writer] write_svg_to_kitty(
+pub async fn[T : @io.TextWriter] write_svg_to_kitty(
   writer : T,
   scene : @svg.Scene,
   width : Int32,
@@ -187,7 +187,7 @@ pub fn render_paint_node_to_kitty_scrolled(
 }
 
 ///|
-pub async fn[T : @io.Writer] write_paint_node_to_kitty_scrolled(
+pub async fn[T : @io.TextWriter] write_paint_node_to_kitty_scrolled(
   writer : T,
   node : @paint_model.PaintNode,
   width : Int32,

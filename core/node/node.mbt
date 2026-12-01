@@ -173,14 +173,14 @@ pub fn Node::text(
 /// cross-layout-type dispatch without global state.
 /// The function takes (node, context, dispatch) and returns Layout.
 pub(all) struct DispatchFn(
-  (Node, @layout_types.LayoutContext, DispatchFn) -> @layout_types.Layout
+  (Node, @layout_types.LayoutContext, DispatchFn) -> @layout_types.Layout,
 )
 
 ///|
 /// @deprecated Use DispatchFn instead
 /// Layout dispatch function type (kept for backward compatibility with incremental compute)
 pub(all) struct LayoutDispatchFunc(
-  (Node, @layout_types.LayoutContext) -> @layout_types.Layout
+  (Node, @layout_types.LayoutContext) -> @layout_types.Layout,
 )
 
 ///|

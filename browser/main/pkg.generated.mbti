@@ -8,6 +8,8 @@ package "mizchi/crater-browser/main"
 // Types and methods
 type HeadlessMode
 
+type JsStdoutTextWriter
+
 type Options
 
 // Type aliases

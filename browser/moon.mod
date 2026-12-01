@@ -18,8 +18,6 @@ import {
   "mizchi/crater-terminal-protocol@0.19.2",
   "mizchi/font@0.7.4",
   "mizchi/tui-terminal-buffer@0.1.4",
-  "mizchi/x@0.6.1",
-  "moonbitlang/async@0.22.7",
   "moonbitlang/x@0.5.7",
 }
 

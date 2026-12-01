@@ -2,7 +2,7 @@
 package "mizchi/crater-terminal-protocol/kitty"
 
 import {
-  "moonbitlang/async/io",
+  "moonbitlang/core/async/io",
 }
 
 // Values
@@ -20,7 +20,7 @@ pub fn encode_put_placement(Int32, Int32, Int32, Int32) -> String
 
 pub fn encode_rgba_base64_to_kitty_image(String, Int32, Int32, Int32, Int32, image_id? : Int32, placement_id? : Int32) -> String
 
-pub async fn[T : @io.Writer] write_indexed_pixels_to_kitty(T, Int32, Int32, Array[Int32], Array[Color]) -> Unit
+pub async fn[T : @io.TextWriter] write_indexed_pixels_to_kitty(T, Int32, Int32, Array[Int32], Array[Color]) -> Unit
 
 // Errors
 

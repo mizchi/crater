@@ -30,6 +30,12 @@ pub fn createTree(String, Int32, Int32) -> Int32
 
 pub fn destroyTree() -> Unit
 
+pub fn export_render_image_rgba(String, Int32, Int32) -> FixedArray[Int32]
+
+pub fn export_render_web_backend_rgba(String, Int32, Int32) -> FixedArray[Int32]
+
+pub fn export_set_font_provider_from_bytes(FixedArray[Int32]) -> Bool
+
 pub fn extractMainContent(String) -> String
 
 pub fn extractMainContentWithLayout(String, Int32, Int32) -> String

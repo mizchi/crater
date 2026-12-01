@@ -1,4 +1,4 @@
 import {
   "mizchi/crater-terminal-protocol/internal/kitty" @tui_kitty,
-  "moonbitlang/async/io",
+  "moonbitlang/core/async/io",
 }

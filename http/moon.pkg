@@ -3,9 +3,9 @@ import {
 }
 
 import {
-  "moonbitlang/async/http" @async_http,
-  "moonbitlang/async/js_async",
-  "moonbitlang/async/io" @async_io,
+  "moonbitlang/core/async/http" @async_http,
+  "moonbitlang/core/async/js_async",
+  "moonbitlang/core/async/io" @async_io,
   "moonbitlang/core/double",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
@@ -14,6 +14,16 @@ import {
 warnings = "-unused_package-unused_error_type"
 
 supported_targets = "js+native+wasm+wasm-gc"
+
+#cfg(target="native")
+import {
+  "moonbitlang/core/encoding/utf8",
+}
+
+#cfg(target="native")
+import {
+  "moonbitlang/core/async",
+} for "wbtest"
 
 options(
   targets: {

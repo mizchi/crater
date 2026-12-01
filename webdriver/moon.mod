@@ -15,11 +15,10 @@ import {
   "mizchi/crater-browser@0.19.2",
   "mizchi/crater-browser-http@0.19.2",
   "mizchi/crater-browser-helpers@0.19.2",
-  "mizchi/webdriver@0.2.7",
-  "mizchi/js@0.13.0",
-  "mizchi/js_core@0.13.0",
-  "mizchi/js_deno@0.13.0",
-  "moonbitlang/async@0.22.7",
+  "mizchi/webdriver@0.2.8",
+  "mizchi/js@0.13.1",
+  "mizchi/js_core@0.13.1",
+  "mizchi/js_deno@0.13.1",
 }
 
 readme = "README.md"

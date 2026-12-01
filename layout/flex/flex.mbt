@@ -1205,7 +1205,7 @@ fn insert_contents_tree(
     match next_entries[i] {
       ContentsTreeEntry::Wrapper(
         ancestor=existing_ancestor,
-        children=existing_children
+        children=existing_children,
       ) =>
         if existing_ancestor.uid == ancestor.uid {
           let updated_children = insert_contents_tree(

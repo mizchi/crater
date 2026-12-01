@@ -28,7 +28,7 @@ test "code block should not wrap text" {
   // Render to character buffer
   let width = 80
   let height = 30
-  let result = render_to_ansi(node, layout, width, height, 0)
+  let result = @tui.render_to_ansi(node, layout, width, height, 0)
   // Check that "moon check" appears as a single line without wrapping
   let has_content = result.ansi.contains("moon check") ||
     result.ansi.contains("moon")
@@ -54,7 +54,7 @@ test "zenn code block structure" {
   let layout = @renderer.render(html, ctx)
   let width = 40
   let height = 10
-  let result = render_to_ansi(node, layout, width, height, 0)
+  let result = @tui.render_to_ansi(node, layout, width, height, 0)
   // Check that code text is present
   assert_true(result.ansi.contains("moon") || result.ansi.contains("check"))
 }
@@ -76,7 +76,7 @@ test "pre tag should prevent word wrap with long content" {
   let layout = @renderer.render(html, ctx)
   let width = 50
   let height = 10
-  let result = render_to_ansi(node, layout, width, height, 0)
+  let result = @tui.render_to_ansi(node, layout, width, height, 0)
   let lines = result.ansi.split("\n")
   let mut fn_lines = 0
   for line in lines {
@@ -108,7 +108,7 @@ test "table rendering with layout" {
   let layout = @renderer.render(html, ctx)
   let width = 40
   let height = 10
-  let result = render_to_ansi(node, layout, width, height, 0)
+  let result = @tui.render_to_ansi(node, layout, width, height, 0)
   // Table should render content
   assert_true(result.ansi.contains("Column") || result.ansi.contains("Value"))
 }

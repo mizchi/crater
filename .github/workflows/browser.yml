@@ -19,7 +19,7 @@ on:
       - 'webvitals/**'
       - '.github/workflows/browser.yml'
   pull_request:
-    branches: [main]
+    branches: [main, 'stack/**']
     paths:
       - 'aomx/**'
       - 'benchmarks/**'
