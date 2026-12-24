@@ -193,13 +193,16 @@ pub fn clear_intrinsic_cache_for_node(uid : Int32) -> Unit {
 pub fn reset_intrinsic_cache() -> Unit {
   @flex.reset_intrinsic_cache()
   @block.clear_block_intrinsic_caches()
+  @grid.clear_grid_layout_memo()
 }
 
 ///|
 /// Reset the block intrinsic-width memoization, whose keys combine a node uid
-/// with its constraint and so cannot be dropped for a single node.
+/// with its constraint and so cannot be dropped for a single node, and the memo
+/// of nested grid layouts.
 pub fn clear_block_intrinsic_caches() -> Unit {
   @block.clear_block_intrinsic_caches()
+  @grid.clear_grid_layout_memo()
 }
 
 ///|

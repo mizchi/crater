@@ -700,6 +700,70 @@ fn calculate_children_max_content_height(
 }
 
 ///|
+/// Border-box width of a child laid out at its max-content size.
+///
+/// This is a full layout of the child of which only the width is kept, and
+/// every ancestor that is sized by its content asks for it again, so the answer
+/// is memoized for the duration of a layout (see `max_content_child_cache`).
+fn max_content_width_of_child(
+  child : @node.Node,
+  parent_width : Double, // Reference for percentages
+  available_height : Double?,
+  ctx : @layout_types.LayoutContext,
+  warnings : Array[@layout_types.LayoutWarning],
+  dispatch : @node.DispatchFn,
+) -> Double {
+  let entries = match max_content_child_cache.val.get(child.uid) {
+    Some(entries) => entries
+    None => {
+      let entries : Array[MaxContentChildEntry] = []
+      max_content_child_cache.val[child.uid] = entries
+      entries
+    }
+  }
+  for entry in entries {
+    if physical_equal(entry.child, child) &&
+      entry.parent_width == parent_width &&
+      entry.available_height == available_height &&
+      entry.viewport_width == ctx.viewport_width &&
+      entry.viewport_height == ctx.viewport_height {
+      return entry.width
+    }
+  }
+  let intrinsic_ctx : @layout_types.LayoutContext = {
+    available_width: parent_width,
+    available_height,
+    sizing_mode: @layout_types.MaxContent,
+    viewport_width: ctx.viewport_width,
+    viewport_height: ctx.viewport_height,
+    stretch_width: false,
+    stretch_height: false,
+  }
+  let width = match child.style.display {
+    @types.Flex
+    | @types.InlineFlex
+    | @types.Grid
+    | @types.InlineGrid
+    | @types.Table
+    | @types.InlineTable => {
+      let @node.DispatchFn(dispatch_fn) = dispatch
+      dispatch_fn(child, intrinsic_ctx, dispatch).width
+    }
+    _ =>
+      compute_with_collapse(child, intrinsic_ctx, warnings, dispatch).layout.width
+  }
+  entries.push({
+    child,
+    parent_width,
+    available_height,
+    viewport_width: ctx.viewport_width,
+    viewport_height: ctx.viewport_height,
+    width,
+  })
+  width
+}
+
+///|
 fn max_content_box_width(
   node : @node.Node,
   ctx : @layout_types.LayoutContext,
@@ -817,27 +881,9 @@ fn max_content_box_width(
         child.children.length() > 0 {
         // Recursively compute child's intrinsic width so min/max intrinsic
         // constraints (e.g. fit-content) are applied on the child itself.
-        let intrinsic_ctx : @layout_types.LayoutContext = {
-          available_width: parent_width,
-          available_height: child_available_height,
-          sizing_mode: @layout_types.MaxContent,
-          viewport_width: ctx.viewport_width,
-          viewport_height: ctx.viewport_height,
-          stretch_width: false,
-          stretch_height: false,
-        }
-        let @node.DispatchFn(dispatch_fn) = dispatch
-        let child_width = match child_style.display {
-          @types.Flex
-          | @types.InlineFlex
-          | @types.Grid
-          | @types.InlineGrid
-          | @types.Table
-          | @types.InlineTable =>
-            dispatch_fn(child, intrinsic_ctx, dispatch).width
-          _ =>
-            compute_with_collapse(child, intrinsic_ctx, warnings, dispatch).layout.width
-        }
+        let child_width = max_content_width_of_child(
+          child, parent_width, child_available_height, ctx, warnings, dispatch,
+        )
         Some(child_width)
       } else {
         None
@@ -868,27 +914,9 @@ fn max_content_box_width(
       let child_padding_v = resolve_dimension_intrinsic(child_style.padding.top) +
         resolve_dimension_intrinsic(child_style.padding.bottom)
       fn compute_recursive_child_width() -> Double {
-        let intrinsic_ctx : @layout_types.LayoutContext = {
-          available_width: parent_width, // Use parent_width as reference for percentages
-          available_height: child_available_height,
-          sizing_mode: @layout_types.MaxContent,
-          viewport_width: ctx.viewport_width,
-          viewport_height: ctx.viewport_height,
-          stretch_width: false,
-          stretch_height: false,
-        }
-        let @node.DispatchFn(dispatch_fn) = dispatch
-        match child_style.display {
-          @types.Flex
-          | @types.InlineFlex
-          | @types.Grid
-          | @types.InlineGrid
-          | @types.Table
-          | @types.InlineTable =>
-            dispatch_fn(child, intrinsic_ctx, dispatch).width
-          _ =>
-            compute_with_collapse(child, intrinsic_ctx, warnings, dispatch).layout.width
-        }
+        max_content_width_of_child(
+          child, parent_width, child_available_height, ctx, warnings, dispatch,
+        )
       }
       let mut child_intrinsic_width : Double = match child_style.width {
         @types.Length(w) =>

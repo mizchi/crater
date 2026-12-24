@@ -16,11 +16,30 @@ let min_intrinsic_width_cache : Ref[Map[String, Double]] = { val: Map([]), }
 let max_intrinsic_width_cache : Ref[Map[String, Double]] = { val: Map([]), }
 
 ///|
+/// A child's max-content width and the inputs it was computed from.
+priv struct MaxContentChildEntry {
+  child : @node.Node
+  parent_width : Double
+  available_height : Double?
+  viewport_width : Double
+  viewport_height : Double
+  width : Double
+}
+
+///|
+/// Memo of `max_content_width_of_child`, by child uid. A child is measured with
+/// very few different inputs, so each uid has a short list to search.
+let max_content_child_cache : Ref[Map[Int32, Array[MaxContentChildEntry]]] = {
+  val: Map([]),
+}
+
+///|
 /// Reset the intrinsic-width memoization caches. Called once at the start of a
 /// top-level layout so they don't accumulate across renders.
 pub fn clear_block_intrinsic_caches() -> Unit {
   min_intrinsic_width_cache.val = Map([])
   max_intrinsic_width_cache.val = Map([])
+  max_content_child_cache.val = Map([])
 }
 
 ///|
