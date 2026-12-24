@@ -576,8 +576,8 @@ fn serialize_node_to_html_in_context(
 }
 
 ///|
-/// Write a text child of a `<style>` element as it is. CSS is raw text in HTML:
-/// parsers do not decode entities in it, so `a > b` must not become `a &gt; b`.
+/// Write a text child of a `<style>` element. CSS is raw text in HTML: parsers do
+/// not decode entities in it, so `a > b` must not become `a &gt; b`.
 /// Returns false, writing nothing, for any other child.
 fn write_style_text(
   dom : @dom.DomTree,
@@ -589,8 +589,37 @@ fn write_style_text(
     dom.get_node_info(child) is Ok({ node_type: @dom.Text, node_value, .. }) else {
     return false
   }
-  buf.write_string(node_value)
+  write_css_text(node_value, buf)
   true
+}
+
+///|
+/// Write CSS as it is, except for a `<` that would be taken for a tag when the
+/// page is loaded again: that of an end tag, which could end the style element or
+/// the page, and that of a page section, which is found by searching for its tag.
+/// These only make sense in CSS strings and comments, where `\3c ` is a `<` too.
+fn write_css_text(css : String, buf : StringBuilder) -> Unit {
+  let mut start = 0
+  for i in 0..<css.length() {
+    if css[i] == '<' && starts_tag_name(css, i + 1) {
+      buf.write_string(css.unsafe_substring(start~, end=i))
+      buf.write_string("\\3c ")
+      start = i + 1
+    }
+  }
+  buf.write_string(css.unsafe_substring(start~, end=css.length()))
+}
+
+///|
+/// Whether `css` continues at `start` like the rest of a tag that
+/// `write_css_text` escapes.
+fn starts_tag_name(css : String, start : Int32) -> Bool {
+  if start < css.length() && css[start] == '/' {
+    return true
+  }
+  start + 4 <= css.length() &&
+  css.unsafe_substring(start~, end=start + 4).to_lower()
+  is ("html" | "head" | "body")
 }
 
 ///|

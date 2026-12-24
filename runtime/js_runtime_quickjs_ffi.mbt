@@ -5772,6 +5772,7 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|           return attr ? attr.value : null;
   #|         },
   #|         setAttributeNS(ns, qualifiedName, value) {
+  #|           qualifiedName = String(qualifiedName);
   #|           const normalNs = (ns === '' || ns === null || ns === undefined) ? null : ns;
   #|           const parsed = validateAttributeQualifiedName(normalNs, qualifiedName);
   #|           const localName = parsed.localName;
@@ -5803,6 +5804,7 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|           });
   #|         },
   #|         removeAttributeNS(ns, localName) {
+  #|           localName = String(localName);
   #|           const normalNs = (ns === '' || ns === null || ns === undefined) ? null : ns;
   #|           const oldClassValue = (normalNs === null && localName === 'class') ? this.getAttribute('class') : null;
   #|           const oldValue = this.getAttributeNS(normalNs, localName);

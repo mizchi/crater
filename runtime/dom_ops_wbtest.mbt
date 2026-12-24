@@ -158,5 +158,55 @@ test "the contents of a style element are raw text" {
 }
 
 ///|
+test "style text that looks like a tag stays in its style element" {
+  let run = fn(code : String) -> @dom.DomTree raise {
+    let dom = @dom.DomTree::new()
+    let html = dom.create_element("html")
+    let body = dom.create_element("body")
+    dom.append_child(dom.get_document(), html).unwrap()
+    dom.append_child(html, body).unwrap()
+    let _ = JsContext::new(dom).execute(code)
+    dom
+  }
+  let dom = run(
+    (
+      #|const style = document.createElement('style');
+      #|style.textContent = 'a::after{content:"</STYLE><p>x</p></body>"} /* <Body> <b */ @media (400px<width){}';
+      #|document.body.append(style, 'end');
+    ),
+  )
+  let snapshot = serialize_dom_to_snapshot_html(dom)
+  let expected =
+    #|<html><body><style>a::after{content:"\3c /STYLE><p>x\3c /p>\3c /body>"} /* \3c Body> <b */ @media (400px<width){}</style>end</body></html>
+  assert_eq(snapshot, expected)
+  assert_eq(serialize_dom_to_html(dom), expected)
+}
+
+///|
+test "attribute names given as String objects reach the DOM" {
+  let dom = @dom.DomTree::new()
+  let html = dom.create_element("html")
+  let body = dom.create_element("body")
+  dom.append_child(dom.get_document(), html).unwrap()
+  dom.append_child(html, body).unwrap()
+  let result = JsContext::new(dom).execute(
+    (
+      #|const body = document.body;
+      #|body.setAttributeNS(null, new String('title'), 'kept');
+      #|body.setAttributeNS(null, 'lang', 'en');
+      #|body.removeAttributeNS(null, new String('lang'));
+      #|body.getAttributeNames().join()
+    ),
+  )
+  inspect(result.value, content="title")
+  inspect(
+    serialize_dom_to_html(dom),
+    content=(
+      #|<html><body title="kept"></body></html>
+    ),
+  )
+}
+
+///|
 extern "js" fn escape_js_string_literal(text : String) -> String =
   #| (text) => JSON.stringify(text)
