@@ -63,7 +63,6 @@ pub(all) struct ResolvedRects {
 pub struct UidRegistry {
   dom_to_uid : Map[Int32, Int32]
   anon_to_uid : Map[String, Int32]
-  mut next : Int32
 }
 pub fn UidRegistry::new() -> Self
 

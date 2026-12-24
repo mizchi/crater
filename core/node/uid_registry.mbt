@@ -14,25 +14,19 @@
 ///   plus their child index, which is stable as long as the surrounding
 ///   structure is.
 ///
-/// uids are allocated from the registry's own monotonic counter, so they are
-/// unique within the registry (and therefore within any one `LayoutTree` built
-/// from a stabilized tree).
+/// uids are allocated from the same process-wide counter as `Node::new`, so a
+/// stabilized uid never equals the uid of an unrelated node. The intrinsic-size
+/// caches in `layout/flex` and `layout/block` are keyed by uid and outlive a
+/// single layout, so a registry with its own counter would let one tree read
+/// sizes cached for a different tree.
 pub struct UidRegistry {
   dom_to_uid : Map[Int32, Int32]
   anon_to_uid : Map[String, Int32]
-  mut next : Int32
 }
 
 ///|
 pub fn UidRegistry::new() -> UidRegistry {
-  { dom_to_uid: {}, anon_to_uid: {}, next: 0, }
-}
-
-///|
-fn UidRegistry::alloc(self : UidRegistry) -> Int32 {
-  let uid = self.next
-  self.next = uid + 1
-  uid
+  { dom_to_uid: {}, anon_to_uid: {}, }
 }
 
 ///|
@@ -41,7 +35,7 @@ fn UidRegistry::for_dom(self : UidRegistry, dom_id : Int32) -> Int32 {
   match self.dom_to_uid.get(dom_id) {
     Some(uid) => uid
     None => {
-      let uid = self.alloc()
+      let uid = next_uid()
       self.dom_to_uid[dom_id] = uid
       uid
     }
@@ -60,7 +54,7 @@ fn UidRegistry::for_anon(
   match self.anon_to_uid.get(key) {
     Some(uid) => uid
     None => {
-      let uid = self.alloc()
+      let uid = next_uid()
       self.anon_to_uid[key] = uid
       uid
     }

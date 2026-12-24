@@ -192,6 +192,14 @@ pub fn clear_intrinsic_cache_for_node(uid : Int32) -> Unit {
 /// Call this for a full re-layout.
 pub fn reset_intrinsic_cache() -> Unit {
   @flex.reset_intrinsic_cache()
+  @block.clear_block_intrinsic_caches()
+}
+
+///|
+/// Reset the block intrinsic-width memoization, whose keys combine a node uid
+/// with its constraint and so cannot be dropped for a single node.
+pub fn clear_block_intrinsic_caches() -> Unit {
+  @block.clear_block_intrinsic_caches()
 }
 
 ///|

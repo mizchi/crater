@@ -58,3 +58,38 @@ test "stabilize_uids: anonymous nodes are keyed by position under their parent" 
   inspect(root2.children[0].uid == u0, content="true")
   inspect(root2.children[1].uid == u1, content="true")
 }
+
+///|
+test "stabilize_uids: a stabilized uid never equals the uid of another tree" {
+  // Layout caches keyed by uid outlive a single layout, so two trees must not
+  // share uids even when one of them went through a registry.
+  let plain = Node::new("plain", @style.Style::default(), [
+    Node::new("p1", @style.Style::default(), []),
+  ])
+  let mk = fn() {
+    tagged_node("root", 1, [
+      tagged_node("a", 2, []),
+      Node::new("text", @style.Style::default(), []),
+    ])
+  }
+  let first = mk()
+  stabilize_uids(first, UidRegistry::new())
+  let second = mk()
+  stabilize_uids(second, UidRegistry::new())
+  let later = Node::new("later", @style.Style::default(), [])
+  let seen : Map[Int32, Bool] = Map([])
+  let trees = [plain, first, second, later]
+  let mut total = 0
+  for tree in trees {
+    let stack = [tree]
+    while stack.pop() is Some(n) {
+      seen[n.uid] = true
+      total += 1
+      for child in n.children {
+        stack.push(child)
+      }
+    }
+  }
+  inspect(total, content="9")
+  inspect(seen.length(), content="9")
+}
