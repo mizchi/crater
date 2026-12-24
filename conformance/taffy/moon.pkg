@@ -1,9 +1,12 @@
 import {
   "mizchi/css/values" @types,
   "mizchi/crater-core" @layout_types,
-  "mizchi/css/style",
   "mizchi/crater-layout" @node,
 }
+
+import {
+  "mizchi/css/style",
+} for "test"
 
 import {
 } for "wbtest"

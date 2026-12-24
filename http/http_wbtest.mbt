@@ -4,8 +4,9 @@
 ///|
 #cfg(target="native")
 async test "native fetch preserves InvalidUrl for malformed requests" {
-  for url in ["not-a-url", "ftp://example.test/asset", "http://localhost:0/path"] {
-    fetch(url) catch {
+  for
+    url in ["not-a-url", "ftp://example.test/asset", "http://localhost:0/path"] {
+    try fetch(url) catch {
       InvalidUrl(actual) => assert_eq(actual, url)
       err => fail("expected InvalidUrl for \{url}, got \{err}")
     } noraise {

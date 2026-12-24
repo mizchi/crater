@@ -10,15 +10,8 @@ warnings = "-unused_package"
 
 supported_targets = "js+wasm+wasm-gc"
 
+pkgtype(kind: "foreign_library")
+
 options(
-  link: {
-    "js": {
-      "exports": [
-        "renderHtmlToJsonForWpt",
-        "recordRenderSideEffectsForWpt",
-        "renderHtmlWithReplayForWpt",
-      ],
-      "format": "esm",
-    },
-  },
+  link: { "js": { "format": "esm" } },
 )

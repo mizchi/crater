@@ -10,7 +10,7 @@ import {
   "moonbitlang/x@0.5.9",
   "mizchi/crater-core@0.19.3",
   "mizchi/crater-terminal-protocol@0.19.3",
-  "mizchi/font@0.8.0",
+  "mizchi/font@0.8.2",
   "mizchi/svg@0.2.3",
 }
 

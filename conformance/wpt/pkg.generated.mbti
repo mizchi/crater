@@ -1,8 +1,12 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "mizchi/crater-conformance/wpt"
 
 // Values
-pub fn renderHtmlToJsonForWpt(String, Int, Int) -> String
+pub fn recordRenderSideEffectsForWpt(String, Int32, Int32) -> String
+
+pub fn renderHtmlToJsonForWpt(String, Int32, Int32) -> String
+
+pub fn renderHtmlWithReplayForWpt(String, Int32, Int32, String) -> String
 
 // Errors
 
@@ -11,4 +15,3 @@ pub fn renderHtmlToJsonForWpt(String, Int, Int) -> String
 // Type aliases
 
 // Traits
-

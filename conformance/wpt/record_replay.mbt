@@ -14,6 +14,7 @@ fn wpt_render_context(width : Int32, height : Int32) -> @renderer.RenderContext 
 /// (text part length-prefixed, then the image part). Persist this to reproduce
 /// the render later with renderHtmlWithReplayForWpt — no font/image engine
 /// needed. Pair with renderHtmlToJsonForWpt to also capture the layout.
+#export_name("recordRenderSideEffectsForWpt")
 pub fn recordRenderSideEffectsForWpt(
   html : String,
   width : Int32,
@@ -37,6 +38,7 @@ pub fn recordRenderSideEffectsForWpt(
 /// Render `html` by replaying a recording captured by
 /// recordRenderSideEffectsForWpt (no external providers consulted for recorded
 /// inputs; misses fall back to the live provider). Returns the layout JSON.
+#export_name("renderHtmlWithReplayForWpt")
 pub fn renderHtmlWithReplayForWpt(
   html : String,
   width : Int32,

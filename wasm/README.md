@@ -187,6 +187,9 @@ therefore passes those pointers directly. Older generated bindings add or
 subtract an eight-byte object header, which corrupts memory on this toolchain.
 
 When regenerating the WIT bindings, preserve this adapter and its UTF-8 helpers.
+Exports are declared with `#export_name` on each `wasmExport*` function in `gen/`,
+not with the deprecated `link.wasm.exports` list in `gen/moon.pkg`; carry over any
+list that wit-bindgen writes there.
 Run `ffi/abi_wbtest.mbt` through `just test-wasm-mbt` and the component tests
 through `just wasm` to verify both memory ownership and the external interface.
 

@@ -24,6 +24,8 @@ import {
 
 warnings = "-unused_package"
 
+pkgtype(kind: "library")
+
 options(
   link: { "native": { "cc-link-flags": "tui/tui_native.c" } },
   targets: {

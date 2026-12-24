@@ -41,6 +41,17 @@ describe("CI VRT parallelization", () => {
     expect(workflow).toContain("pattern: paint-vrt-artifacts-*");
   });
 
+  test("starts the label-gated VRT jobs when a pull request is labeled", () => {
+    const workflow = readRepoFile(".github/workflows/ci.yml");
+
+    expect(workflow).toContain("types: [opened, synchronize, reopened, labeled]");
+    for (const job of ["playwright-paint-vrt", "wpt-vrt-matrix"]) {
+      expect(extractWorkflowJob(workflow, job)).toContain(
+        "contains(github.event.pull_request.labels.*.name, 'vrt')",
+      );
+    }
+  });
+
   test("uses the repository flaker dependency without overriding package exports", () => {
     const ciWorkflow = readRepoFile(".github/workflows/ci.yml");
     const dailyWorkflow = readRepoFile(".github/workflows/flaker-daily.yml");

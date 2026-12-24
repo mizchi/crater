@@ -7,6 +7,7 @@ import test from "node:test"
 import {
   isolate_v8_simdutf_symbols,
   platform_link_flags,
+  prebuild_module_root,
   resolve_v8_module_root,
 } from "./mizchi-v8-consumer-prebuild.mjs"
 
@@ -97,6 +98,14 @@ test("resolve_v8_module_root finds a mooncakes install shipping moon.mod", (t) =
   write_text(path.join(v8_root, "moon.mod"), 'name = "mizchi/v8"\n\nversion = "0.3.0"\n')
 
   assert.equal(resolve_v8_module_root(native_root), v8_root)
+})
+
+test("prebuild_module_root reads the manifest path from MOON_MOD", () => {
+  assert.equal(
+    prebuild_module_root({ MOON_MOD: "/work/browser/native/moon.mod" }, "/elsewhere"),
+    path.resolve("/work/browser/native"),
+  )
+  assert.equal(prebuild_module_root({}, "/work/testing"), "/work/testing")
 })
 
 test("platform_link_flags includes libm on linux", () => {

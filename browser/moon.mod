@@ -16,7 +16,7 @@ import {
   "mizchi/crater-html-assets@0.19.3",
   "mizchi/crater-terminal-image-cache@0.19.3",
   "mizchi/crater-terminal-protocol@0.19.3",
-  "mizchi/font@0.8.0",
+  "mizchi/font@0.8.2",
   "mizchi/tui-terminal-buffer@0.1.5",
   "moonbitlang/x@0.5.9",
 }
