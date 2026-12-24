@@ -993,24 +993,14 @@ fn extract_text_content(elem : Element) -> String {
 /// Find substring position in string, starting from a given offset
 /// Returns -1 if not found
 fn find_substring(s : String, needle : String, from : Int32) -> Int32 {
-  let slen = s.length()
   let nlen = needle.length()
-  if nlen == 0 || from + nlen > slen {
+  if nlen == 0 || from + nlen > s.length() {
     return -1
   }
-  for i = from; i <= slen - nlen; i = i + 1 {
-    let mut matched = true
-    for j = 0; j < nlen; j = j + 1 {
-      if s[i + j].to_int() != needle[j].to_int() {
-        matched = false
-        break
-      }
-    }
-    if matched {
-      return i
-    }
+  match s[from:].find(needle) {
+    Some(offset) => from + offset
+    None => -1
   }
-  -1
 }
 
 ///|
@@ -1032,10 +1022,18 @@ pub fn extract_stylesheet_links(html : String) -> Array[String] {
   let links : Array[String] = []
   let len = html.length()
   let mut pos = 0
+  let mut link_pos_lower = 0
+  let mut link_pos_upper = 0
   while pos < len {
-    // Find <link (case insensitive - check both)
-    let link_pos_lower = find_substring(html, "<link", pos)
-    let link_pos_upper = find_substring(html, "<LINK", pos)
+    // Find <link (case insensitive - check both). A hit that is still ahead of
+    // `pos` stays valid, and a miss stays a miss: searching again for each link
+    // would rescan the whole document for the spelling it does not use.
+    if link_pos_lower >= 0 && link_pos_lower <= pos {
+      link_pos_lower = find_substring(html, "<link", pos)
+    }
+    if link_pos_upper >= 0 && link_pos_upper <= pos {
+      link_pos_upper = find_substring(html, "<LINK", pos)
+    }
     let link_pos = if link_pos_lower < 0 {
       link_pos_upper
     } else if link_pos_upper < 0 {
@@ -1082,12 +1080,12 @@ fn extract_href_from_tag(tag : String) -> String? {
   }
   let quote_char = tag[after_href].to_int().unsafe_to_char()
   if quote_char != '"' && quote_char != '\'' {
-    // Unquoted href - find next whitespace or >
+    // Unquoted href - find next whitespace or >. A slash belongs to the value.
     let start = after_href
     let mut end = start
     while end < tag.length() {
       let c = tag[end].to_int().unsafe_to_char()
-      if c == ' ' || c == '\t' || c == '>' || c == '/' {
+      if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '>' {
         break
       }
       end += 1
