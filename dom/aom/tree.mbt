@@ -7,6 +7,16 @@
 // =============================================================================
 
 ///|
+/// A style rule for a pseudo-element, reduced to what the tree builder needs.
+priv struct PseudoContentRule {
+  selector_text : String
+  // Class names in the selector text
+  classes : Array[String]
+  // First non-empty `content` value of the rule
+  content : String
+}
+
+///|
 /// Context for building accessibility tree
 priv struct TreeBuilderContext {
   // Element lookup by id (for aria-labelledby, etc.)
@@ -21,8 +31,9 @@ priv struct TreeBuilderContext {
   encapsulating_label : @html.Element?
   // UID counter for generating unique ids
   mut uid_counter : Int32
-  // Parsed stylesheets for pseudo-element content
-  stylesheets : Array[@css.Stylesheet]
+  // Rules that can give an element ::before / ::after content
+  before_rules : Array[PseudoContentRule]
+  after_rules : Array[PseudoContentRule]
   // Ref counter for sequential element refs (ref_1, ref_2, ...)
   mut ref_counter : Int32
 }
@@ -36,7 +47,8 @@ fn TreeBuilderContext::new() -> TreeBuilderContext {
     in_sectioning: false,
     encapsulating_label: None,
     uid_counter: 0,
-    stylesheets: [],
+    before_rules: [],
+    after_rules: [],
     ref_counter: 1,
   }
 }
@@ -46,7 +58,11 @@ fn TreeBuilderContext::with_stylesheets(
   self : TreeBuilderContext,
   stylesheets : Array[@css.Stylesheet],
 ) -> TreeBuilderContext {
-  { ..self, stylesheets, }
+  {
+    ..self,
+    before_rules: collect_pseudo_content_rules(stylesheets, ":before"),
+    after_rules: collect_pseudo_content_rules(stylesheets, ":after"),
+  }
 }
 
 ///|
@@ -106,7 +122,7 @@ fn get_before_content(
   element : @html.Element,
   ctx : TreeBuilderContext,
 ) -> String? {
-  get_pseudo_element_content(element, ctx, true)
+  get_pseudo_element_content(element, ctx.before_rules)
 }
 
 ///|
@@ -115,53 +131,67 @@ fn get_after_content(
   element : @html.Element,
   ctx : TreeBuilderContext,
 ) -> String? {
-  get_pseudo_element_content(element, ctx, false)
+  get_pseudo_element_content(element, ctx.after_rules)
 }
 
 ///|
-/// Get content of a pseudo-element for an element
-/// is_before: true for ::before, false for ::after
-fn get_pseudo_element_content(
-  element : @html.Element,
-  ctx : TreeBuilderContext,
-  is_before : Bool,
-) -> String? {
-  if ctx.stylesheets.is_empty() {
-    return None
-  }
-
-  // Search through stylesheets for matching rules with the pseudo-element
-  for stylesheet in ctx.stylesheets {
+/// Collect the rules whose selector mentions `pseudo` (":before" also covers
+/// "::before") and that set non-empty content, in document order.
+///
+/// Done once per tree: large sites have thousands of rules, and only a few of
+/// them generate content, so elements must not search all rules again.
+fn collect_pseudo_content_rules(
+  stylesheets : Array[@css.Stylesheet],
+  pseudo : String,
+) -> Array[PseudoContentRule] {
+  let rules : Array[PseudoContentRule] = []
+  for stylesheet in stylesheets {
     for rule in stylesheet.rules {
-      // Check selector text for ::before or ::after
-      let has_pseudo = if is_before {
-        rule.selector_text.contains("::before") ||
-        rule.selector_text.contains(":before")
-      } else {
-        rule.selector_text.contains("::after") ||
-        rule.selector_text.contains(":after")
+      if !rule.selector_text.contains(pseudo) {
+        continue
       }
-      if has_pseudo {
-        // Try to match by checking if base selector matches the element
-        // Use the selector_text to build a simpler match
-        if matches_element_by_class(element, rule.selector_text) {
-          // Found a match, extract content property
-          for decl in rule.declarations {
-            if decl.property == "content" {
-              match decl.value {
-                @css.PropertyValue::Value(value) => {
-                  // Remove quotes from string value
-                  let content = parse_content_value(value)
-                  if !content.is_empty() {
-                    return Some(content)
-                  }
-                }
-                _ => ()
-              }
-            }
+      match first_content_value(rule.declarations) {
+        Some(content) =>
+          rules.push({
+            selector_text: rule.selector_text,
+            classes: extract_class_patterns(rule.selector_text),
+            content,
+          })
+        None => ()
+      }
+    }
+  }
+  rules
+}
+
+///|
+/// First non-empty `content` value among declarations, without its quotes
+fn first_content_value(declarations : Array[@css.Declaration]) -> String? {
+  for decl in declarations {
+    if decl.property == "content" {
+      match decl.value {
+        @css.PropertyValue::Value(value) => {
+          let content = parse_content_value(value)
+          if !content.is_empty() {
+            return Some(content)
           }
         }
+        _ => ()
       }
+    }
+  }
+  None
+}
+
+///|
+/// Get content of a pseudo-element for an element: the first rule that matches
+fn get_pseudo_element_content(
+  element : @html.Element,
+  rules : Array[PseudoContentRule],
+) -> String? {
+  for rule in rules {
+    if matches_element_by_class(element, rule) {
+      return Some(rule.content)
     }
   }
   None
@@ -171,25 +201,18 @@ fn get_pseudo_element_content(
 /// Simple class-based matching for pseudo-element selectors
 fn matches_element_by_class(
   element : @html.Element,
-  selector_text : String,
+  rule : PseudoContentRule,
 ) -> Bool {
-  // Extract class from selector like ".simple-before::before"
+  // Matches a class in a selector like ".simple-before::before"
   // This is a simplified matcher for common patterns
-
-  // Check for class selector
-  let class_patterns = extract_class_patterns(selector_text)
-  for pattern in class_patterns {
-    if element.classes.contains(pattern) {
+  for class_name in rule.classes {
+    if element.classes.contains(class_name) {
       return true
     }
   }
 
   // Check for tag selector
-  let tag = element.tag.to_lower()
-  if selector_text.has_prefix(tag) {
-    return true
-  }
-  false
+  rule.selector_text.has_prefix(element.tag.to_lower())
 }
 
 ///|
