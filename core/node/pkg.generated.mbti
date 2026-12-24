@@ -14,6 +14,8 @@ pub fn fallback_layout(Node, @crater-core.LayoutContext) -> @crater-core.Layout
 
 pub fn get_layout_dispatcher() -> LayoutDispatchFunc?
 
+pub fn is_default_dispatch_running() -> Bool
+
 pub fn node_incremental_active() -> Bool
 
 pub fn node_is_clean(Int32) -> Bool
@@ -25,6 +27,8 @@ pub fn set_node_clean_predicate((Int32) -> Bool) -> Unit
 pub fn stabilize_uids(Node, UidRegistry) -> Unit
 
 pub fn str_has_prefix(String, String) -> Bool
+
+pub fn[T] with_default_dispatch(() -> T) -> T
 
 // Errors
 

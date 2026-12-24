@@ -42,3 +42,26 @@ test "layout style bridge adds and removes subtree nodes" {
   inspect(@style_bridge.remove_node(tree, "child"), content="true")
   inspect(tree.find_node_by_id("child") is Some(_), content="false")
 }
+
+///|
+test "apply_css_values leaves the node that a layout node was made from alone" {
+  let source = @node.Node::leaf("box", {
+    ..@style.Style::default(),
+    width: @types.Length(100.0),
+  })
+  let node = @tree.LayoutNode::from_node(source)
+  let changed = @style_bridge.apply_css_values(
+    node,
+    @css.cascade_declarations([
+      @css.Declaration::new("width", "60px"),
+      @css.Declaration::new("gap", "4px"),
+    ]),
+  )
+  inspect(changed, content="true")
+  debug_inspect(
+    (node.style.width, node.style.row_gap, source.style.width),
+    content=(
+      #|(Length(60), Length(4), Length(100))
+    ),
+  )
+}

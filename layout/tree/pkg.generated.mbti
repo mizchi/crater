@@ -136,6 +136,7 @@ pub fn LayoutNode::mark_dirty(Self) -> Unit
 pub fn LayoutNode::mark_layout_seen(Self) -> Unit
 pub fn LayoutNode::needs_layout(Self) -> Bool
 pub fn LayoutNode::new(String, @style.Style, Array[Self]) -> Self
+pub fn LayoutNode::own_style(Self) -> @style.Style
 pub fn LayoutNode::remove_all_children(Self) -> Unit
 pub fn LayoutNode::remove_child_at(Self, Int32) -> Self?
 pub fn LayoutNode::resource_state(Self) -> @layout_view.ResourceLoadState?

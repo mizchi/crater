@@ -52,6 +52,8 @@ priv struct ConstrainedIntrinsicSize {
 /// a memo a node is measured once per ancestor. A node is measured with very few
 /// different inputs, so each uid has a short list to search. Entries compare the
 /// node itself: a node never changes, so an entry cannot describe old content.
+/// Like `nested_layout_cache`, it is used only with the default dispatcher
+/// (`@node.with_default_dispatch`).
 priv struct ConstrainedIntrinsicCache {
   mut data : Map[Int32, Array[ConstrainedIntrinsicSize]]
 }
@@ -66,7 +68,10 @@ fn ConstrainedIntrinsicCache::get(
   is_row : Bool,
   available_cross : Double,
 ) -> Double? {
-  guard self.data.get(node.uid) is Some(entries) else { return None }
+  guard @node.is_default_dispatch_running() &&
+    self.data.get(node.uid) is Some(entries) else {
+    return None
+  }
   for entry in entries {
     if physical_equal(entry.node, node) &&
       entry.is_row == is_row &&
@@ -85,6 +90,9 @@ fn ConstrainedIntrinsicCache::set(
   available_cross : Double,
   size : Double,
 ) -> Unit {
+  if !@node.is_default_dispatch_running() {
+    return
+  }
   let entry : ConstrainedIntrinsicSize = {
     node,
     is_row,

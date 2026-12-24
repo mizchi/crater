@@ -84,7 +84,7 @@ pub struct LayoutNode {
   mut on_dirty : ((Int32) -> Unit)?
   // The immutable node with the same content, until a change (see `to_node`)
   priv mut source : @node.Node?
-  // Whether an immutable node uses the same `style` object
+  // Whether something else may use the same `style` object
   priv mut style_shared : Bool
 }
 
@@ -113,7 +113,7 @@ pub fn LayoutNode::new(
     intrinsic_state: None,
     on_dirty: None,
     source: None,
-    style_shared: false,
+    style_shared: true,
   }
 }
 
@@ -138,7 +138,7 @@ pub fn LayoutNode::leaf(id : String, style : @style.Style) -> LayoutNode {
     intrinsic_state: None,
     on_dirty: None,
     source: None,
-    style_shared: false,
+    style_shared: true,
   }
 }
 
@@ -167,17 +167,18 @@ pub fn LayoutNode::with_measure(
     intrinsic_state: None,
     on_dirty: None,
     source: None,
-    style_shared: false,
+    style_shared: true,
   }
 }
 
 ///|
-/// The style, for changing it in place.
+/// The style, for changing it in place. Follow the change with `mark_dirty`.
 ///
 /// The immutable nodes that this one was made from or converted to use the same
-/// style. Layouts remember results by immutable node, so that style must not
-/// change: the first change after that gives this node a copy.
-fn LayoutNode::own_style(self : LayoutNode) -> @style.Style {
+/// `style`, and so may whoever passed it to a constructor. Layouts remember
+/// results by immutable node, so that object must not change: the first change
+/// after that gives this node a copy.
+pub fn LayoutNode::own_style(self : LayoutNode) -> @style.Style {
   if self.style_shared {
     self.style = { ..self.style, display: self.style.display, }
     self.style_shared = false

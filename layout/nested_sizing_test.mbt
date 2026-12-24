@@ -139,3 +139,53 @@ test "nested blocks in a flex column are not measured again at every level" {
     ),
   )
 }
+
+///|
+test "layouts with another dispatcher share no remembered sizes" {
+  // Lays out every nested container as an empty box of the given width.
+  let fixed = fn(width : Double) -> @node.DispatchFn {
+    @node.DispatchFn(fn(node, _ctx, _dispatch) {
+      let zero = @types.Rect::all(0.0)
+      {
+        id: node.id,
+        x: 0.0,
+        y: 0.0,
+        width,
+        height: 10.0,
+        margin: zero,
+        padding: zero,
+        border: zero,
+        overflow_x: node.style.overflow_x,
+        overflow_y: node.style.overflow_y,
+        scroll_width: width,
+        scroll_height: 10.0,
+        children: [],
+        text: None,
+      }
+    })
+  }
+  let ctx : @layout_types.LayoutContext = {
+    available_width: 900.0,
+    available_height: None,
+    sizing_mode: @layout_types.Definite,
+    viewport_width: 900.0,
+    viewport_height: 300.0,
+    stretch_width: false,
+    stretch_height: false,
+  }
+  let flex = { ..@style.Style::default(), display: @types.Flex, }
+  let block = { ..@style.Style::default(), display: @types.Block, }
+  // A block as wide as its content, which is a flex container.
+  let fit = @node.Node::new("fit", { ..block, width: @types.MaxContent, }, [
+    nested_boxes(1, flex, Ref(0)),
+  ])
+  let fit_width = width => {
+    @crater-layout.compute_block_layout_with_dispatch(fit, ctx, fixed(width)).width
+  }
+  debug_inspect(
+    (fit_width(50.0), fit_width(200.0)),
+    content=(
+      #|(50, 200)
+    ),
+  )
+}

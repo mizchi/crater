@@ -7464,7 +7464,8 @@ fn compute_nested(
 ) -> @layout_types.Layout {
   match nested_layout_cache.val.get(node.uid) {
     Some(entry) =>
-      if physical_equal(entry.node, node) &&
+      if @node.is_default_dispatch_running() &&
+        physical_equal(entry.node, node) &&
         entry.ctx == ctx &&
         entry.percent_base_width == percent_base_width {
         return entry.result

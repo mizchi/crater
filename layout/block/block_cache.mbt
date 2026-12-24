@@ -62,7 +62,8 @@ pub fn clear_block_intrinsic_caches() -> Unit {
 ///
 /// The cache is populated only while an incremental layout is active
 /// (`@node.node_incremental_active()`): other layouts have no later pass to save
-/// the results for.
+/// the results for. It is used only with the default dispatcher
+/// (`@node.with_default_dispatch`), which incremental layouts have too.
 priv struct BlockFlowCacheEntry {
   child : @node.Node
   ctx : @layout_types.LayoutContext
@@ -108,7 +109,8 @@ fn compute_block_child_memoized(
 ) -> LayoutWithCollapse {
   match block_flow_cache.val.get(child.uid) {
     Some(entry) =>
-      if (physical_equal(entry.child, child) || @node.node_is_clean(child.uid)) &&
+      if @node.is_default_dispatch_running() &&
+        (physical_equal(entry.child, child) || @node.node_is_clean(child.uid)) &&
         entry.ctx == ctx {
         block_flow_cache_hits.val = block_flow_cache_hits.val + 1
         return entry.result

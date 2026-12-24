@@ -713,6 +713,11 @@ fn max_content_width_of_child(
   warnings : Array[@layout_types.LayoutWarning],
   dispatch : @node.DispatchFn,
 ) -> Double {
+  if !@node.is_default_dispatch_running() {
+    return measure_max_content_width(
+      child, parent_width, available_height, ctx, warnings, dispatch,
+    )
+  }
   let entries = match max_content_child_cache.val.get(child.uid) {
     Some(entries) => entries
     None => {
@@ -730,6 +735,29 @@ fn max_content_width_of_child(
       return entry.width
     }
   }
+  let width = measure_max_content_width(
+    child, parent_width, available_height, ctx, warnings, dispatch,
+  )
+  entries.push({
+    child,
+    parent_width,
+    available_height,
+    viewport_width: ctx.viewport_width,
+    viewport_height: ctx.viewport_height,
+    width,
+  })
+  width
+}
+
+///|
+fn measure_max_content_width(
+  child : @node.Node,
+  parent_width : Double,
+  available_height : Double?,
+  ctx : @layout_types.LayoutContext,
+  warnings : Array[@layout_types.LayoutWarning],
+  dispatch : @node.DispatchFn,
+) -> Double {
   let intrinsic_ctx : @layout_types.LayoutContext = {
     available_width: parent_width,
     available_height,
@@ -739,7 +767,7 @@ fn max_content_width_of_child(
     stretch_width: false,
     stretch_height: false,
   }
-  let width = match child.style.display {
+  match child.style.display {
     @types.Flex
     | @types.InlineFlex
     | @types.Grid
@@ -752,15 +780,6 @@ fn max_content_width_of_child(
     _ =>
       compute_with_collapse(child, intrinsic_ctx, warnings, dispatch).layout.width
   }
-  entries.push({
-    child,
-    parent_width,
-    available_height,
-    viewport_width: ctx.viewport_width,
-    viewport_height: ctx.viewport_height,
-    width,
-  })
-  width
 }
 
 ///|

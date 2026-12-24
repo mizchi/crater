@@ -20,7 +20,7 @@ pub fn apply_css_values(
       match parse_dimension(v) {
         Some(dim) =>
           if node.style.width != dim {
-            node.style.width = dim
+            node.own_style().width = dim
             changed = true
           }
         None => ()
@@ -33,7 +33,7 @@ pub fn apply_css_values(
       match parse_dimension(v) {
         Some(dim) =>
           if node.style.height != dim {
-            node.style.height = dim
+            node.own_style().height = dim
             changed = true
           }
         None => ()
@@ -46,7 +46,7 @@ pub fn apply_css_values(
       match parse_display(v) {
         Some(d) =>
           if node.style.display != d {
-            node.style.display = d
+            node.own_style().display = d
             changed = true
           }
         None => ()
@@ -59,7 +59,7 @@ pub fn apply_css_values(
       match parse_flex_direction(v) {
         Some(d) =>
           if node.style.flex_direction != d {
-            node.style.flex_direction = d
+            node.own_style().flex_direction = d
             changed = true
           }
         None => ()
@@ -72,7 +72,7 @@ pub fn apply_css_values(
       match parse_flex_wrap(v) {
         Some(w) =>
           if node.style.flex_wrap != w {
-            node.style.flex_wrap = w
+            node.own_style().flex_wrap = w
             changed = true
           }
         None => ()
@@ -85,7 +85,7 @@ pub fn apply_css_values(
       match try_parse_double(v) {
         Some(n) =>
           if (node.style.flex_grow - n).abs() > 0.0001 {
-            node.style.flex_grow = n
+            node.own_style().flex_grow = n
             changed = true
           }
         None => ()
@@ -98,7 +98,7 @@ pub fn apply_css_values(
       match try_parse_double(v) {
         Some(n) =>
           if (node.style.flex_shrink - n).abs() > 0.0001 {
-            node.style.flex_shrink = n
+            node.own_style().flex_shrink = n
             changed = true
           }
         None => ()
@@ -111,7 +111,7 @@ pub fn apply_css_values(
       match parse_alignment(v) {
         Some(a) =>
           if node.style.justify_content != a {
-            node.style.justify_content = a
+            node.own_style().justify_content = a
             changed = true
           }
         None => ()
@@ -124,7 +124,7 @@ pub fn apply_css_values(
       match parse_alignment(v) {
         Some(a) =>
           if node.style.align_items != a {
-            node.style.align_items = a
+            node.own_style().align_items = a
             changed = true
           }
         None => ()
@@ -137,7 +137,7 @@ pub fn apply_css_values(
       match parse_dimension(v) {
         Some(@types.Length(n)) => {
           let new_margin = @types.Rect::all(@types.Dimension::Length(n))
-          node.style.margin = new_margin
+          node.own_style().margin = new_margin
           changed = true
         }
         _ => ()
@@ -150,7 +150,7 @@ pub fn apply_css_values(
       match parse_dimension(v) {
         Some(@types.Length(n)) => {
           let new_padding = @types.Rect::all(@types.Dimension::Length(n))
-          node.style.padding = new_padding
+          node.own_style().padding = new_padding
           changed = true
         }
         _ => ()
@@ -162,8 +162,8 @@ pub fn apply_css_values(
     Some(v) =>
       match parse_dimension(v) {
         Some(@types.Length(n)) => {
-          node.style.row_gap = @types.Length(n)
-          node.style.column_gap = @types.Length(n)
+          node.own_style().row_gap = @types.Length(n)
+          node.own_style().column_gap = @types.Length(n)
           changed = true
         }
         _ => ()

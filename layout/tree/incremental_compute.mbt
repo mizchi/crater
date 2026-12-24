@@ -260,7 +260,9 @@ pub fn compute_node(
     })
   }
 
-  let result = @dispatch.compute(immutable_node, ctx, make_cached_dispatch())
+  let result = @node.with_default_dispatch(() => {
+    @dispatch.compute(immutable_node, ctx, make_cached_dispatch())
+  })
 
   // Cache the result
   node.cached_layout = Some({ constraint: constraint.to_key(), result, })

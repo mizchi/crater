@@ -177,7 +177,7 @@ pub fn compute_layout(
   ctx : @layout_types.LayoutContext,
 ) -> @layout_types.Layout {
   let dispatch = default_dispatch()
-  compute(node, ctx, dispatch)
+  @node.with_default_dispatch(() => compute(node, ctx, dispatch))
 }
 
 ///|
@@ -266,9 +266,6 @@ pub fn clear_reusable_layouts() -> Unit {
 /// Required for incremental compute caching to work properly
 pub fn setup() -> Unit {
   @node.set_layout_dispatcher(
-    @node.LayoutDispatchFunc(fn(node, ctx) {
-      let dispatch = default_dispatch()
-      compute(node, ctx, dispatch)
-    }),
+    @node.LayoutDispatchFunc(fn(node, ctx) { compute_layout(node, ctx) }),
   )
 }

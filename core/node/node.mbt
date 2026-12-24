@@ -11,7 +11,12 @@ fn next_uid() -> Int32 {
 }
 
 ///|
-/// A node in the layout tree
+/// A node in the layout tree.
+///
+/// Once a node has been laid out, its `style` and `children` must not change any
+/// more: layouts remember sizes and results by node and reuse them for the same
+/// node. To lay out other content, build new nodes, or change a
+/// `layout/tree` `LayoutNode`, which keeps track of changes.
 pub struct Node {
   id : String
   mut uid : Int32 // Unique identifier for caching (stabilized across re-renders for incremental reflow)
@@ -175,6 +180,28 @@ pub fn Node::text(
 pub(all) struct DispatchFn(
   (Node, @layout_types.LayoutContext, DispatchFn) -> @layout_types.Layout,
 )
+
+///|
+let default_dispatch_running : Ref[Bool] = { val: false, }
+
+///|
+/// Run a layout with the default dispatcher, or with one that gives every node the
+/// same layout. Only such layouts use the sizes and layouts that are remembered by
+/// node: with another dispatcher, a node with the same inputs may come out
+/// differently.
+pub fn[T] with_default_dispatch(layout : () -> T) -> T {
+  let outer = default_dispatch_running.val
+  default_dispatch_running.val = true
+  let result = layout()
+  default_dispatch_running.val = outer
+  result
+}
+
+///|
+/// Whether the running layout was started by `with_default_dispatch`
+pub fn is_default_dispatch_running() -> Bool {
+  default_dispatch_running.val
+}
 
 ///|
 /// @deprecated Use DispatchFn instead

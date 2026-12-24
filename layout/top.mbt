@@ -151,12 +151,14 @@ fn dispatch_compute(
   ctx : @layout_types.LayoutContext,
 ) -> @layout_types.Layout {
   let dispatch = default_dispatch()
-  match node.style.display {
-    @types.Flex | @types.InlineFlex => @flex.compute(node, ctx, dispatch)
-    @types.Block | @types.Inline | @types.InlineBlock | @types.FlowRoot =>
-      @block.compute(node, ctx, dispatch)
-    _ => @dispatch.compute_layout(node, ctx)
-  }
+  @node.with_default_dispatch(() => {
+    match node.style.display {
+      @types.Flex | @types.InlineFlex => @flex.compute(node, ctx, dispatch)
+      @types.Block | @types.Inline | @types.InlineBlock | @types.FlowRoot =>
+        @block.compute(node, ctx, dispatch)
+      _ => @dispatch.compute_layout(node, ctx)
+    }
+  })
 }
 
 ///|
@@ -165,16 +167,18 @@ fn dispatch_compute_with_warnings(
   ctx : @layout_types.LayoutContext,
 ) -> @layout_types.LayoutResult {
   let dispatch = default_dispatch()
-  match node.style.display {
-    @types.Flex | @types.InlineFlex =>
-      @flex.compute_with_warnings(node, ctx, dispatch)
-    @types.Block | @types.Inline | @types.InlineBlock | @types.FlowRoot =>
-      @block.compute_with_warnings(node, ctx, dispatch)
-    _ => {
-      let layout = @dispatch.compute_layout(node, ctx)
-      { layout, warnings: [], }
+  @node.with_default_dispatch(() => {
+    match node.style.display {
+      @types.Flex | @types.InlineFlex =>
+        @flex.compute_with_warnings(node, ctx, dispatch)
+      @types.Block | @types.Inline | @types.InlineBlock | @types.FlowRoot =>
+        @block.compute_with_warnings(node, ctx, dispatch)
+      _ => {
+        let layout = @dispatch.compute_layout(node, ctx)
+        { layout, warnings: [], }
+      }
     }
-  }
+  })
 }
 
 ///|
@@ -202,7 +206,9 @@ pub fn compute_block_layout(
   node : @node.Node,
   ctx : @layout_types.LayoutContext,
 ) -> @layout_types.Layout {
-  @block.compute(node, ctx, default_dispatch())
+  @node.with_default_dispatch(() => {
+    @block.compute(node, ctx, default_dispatch())
+  })
 }
 
 ///|
@@ -219,7 +225,7 @@ pub fn compute_flex_layout(
   node : @node.Node,
   ctx : @layout_types.LayoutContext,
 ) -> @layout_types.Layout {
-  @flex.compute(node, ctx, default_dispatch())
+  @node.with_default_dispatch(() => @flex.compute(node, ctx, default_dispatch()))
 }
 
 ///|
