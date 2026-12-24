@@ -32,6 +32,13 @@ pub fn Browser::set_load_images(self : Browser, enabled : Bool) -> Unit {
 }
 
 ///|
+/// Print, on navigation, how much of the page's external CSS is supported and
+/// which properties are not (default: false). This parses all of it a second time.
+pub fn Browser::set_report_css_support(self : Browser, enabled : Bool) -> Unit {
+  self.report_css_support = enabled
+}
+
+///|
 /// Configure request sandbox policy
 pub fn Browser::set_request_sandbox(
   self : Browser,

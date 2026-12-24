@@ -208,6 +208,7 @@ struct Options {
   headless : HeadlessMode // Headless rendering mode
   show_help : Bool // Show help message
   width : Int32 // Override viewport width in columns (0 = auto-detect)
+  css_report : Bool // Print which external CSS is not supported
   incremental_reflow : Bool // Reconcile layout across re-renders (default off)
 }
 
@@ -520,6 +521,11 @@ fn print_help() -> Unit {
     "    --no-incremental-reflow  Full layout rebuild each render (default: incremental)",
   )
   println("")
+  println("  Diagnostics:")
+  println(
+    "    --css-report      List unsupported CSS in the page's external stylesheets",
+  )
+  println("")
   println("EXAMPLES:")
   println("  npx @mizchi/crater-browser https://example.com")
   println(
@@ -569,6 +575,7 @@ fn parse_args_list(args : Array[String]) -> Options {
   let mut show_help = false
   let mut width = 0
   let mut incremental_reflow = true
+  let mut css_report = false
   for arg in args {
     if arg == "-h" || arg == "--help" {
       show_help = true
@@ -602,6 +609,8 @@ fn parse_args_list(args : Array[String]) -> Options {
     } else if arg == "--incremental-reflow" {
       // Now the default; accepted (no-op) for backward compatibility.
       incremental_reflow = true
+    } else if arg == "--css-report" {
+      css_report = true
     } else if arg == "--extract-main" {
       extract_main = true
     } else if arg == "--headless" || arg == "--headless=viewport" {
@@ -644,6 +653,7 @@ fn parse_args_list(args : Array[String]) -> Options {
     headless,
     show_help,
     width,
+    css_report,
     incremental_reflow,
   }
 }
@@ -683,6 +693,7 @@ async fn main {
     let _ = @font_provider.install_system_glyph_provider()
   }
   browser.set_load_images(output_draws_images(options))
+  browser.set_report_css_support(options.css_report)
   // Set dark mode if requested
   if options.dark {
     browser.set_dark_mode(true)

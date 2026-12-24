@@ -134,3 +134,12 @@ test "images are skipped only for outputs that never draw them" {
   inspect(draws(["--headless=full"]), content="false")
   inspect(draws(["--extract-main"]), content="false")
 }
+
+///|
+test "the CSS report is opt-in and does not change the output mode" {
+  let default_ = parse_args_list(["https://example.com"])
+  inspect(default_.css_report, content="false")
+  let report = parse_args_list(["--css-report", "https://example.com"])
+  inspect(report.css_report, content="true")
+  inspect(report.text, content="true")
+}

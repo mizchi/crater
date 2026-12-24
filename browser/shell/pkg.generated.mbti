@@ -66,6 +66,7 @@ pub fn Browser::set_incremental_reflow(Self, Bool) -> Unit
 pub fn Browser::set_js_runtime(Self, &@crater-browser-runtime.JsRuntime) -> Unit
 pub fn Browser::set_load_images(Self, Bool) -> Unit
 pub fn Browser::set_no_color(Self, Bool) -> Unit
+pub fn Browser::set_report_css_support(Self, Bool) -> Unit
 pub fn Browser::set_request_sandbox(Self, @crater-browser-http.RequestSandbox) -> Unit
 pub fn Browser::tick_js(Self) -> Bool
 pub fn Browser::toggle_dark_mode(Self) -> Unit
