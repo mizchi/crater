@@ -91,31 +91,31 @@ test "taffy/gridflex_column_integration" {
   )
   root_children.push(root_child0)
   let root = @node.Node::new("test-root", root_style, root_children)
-  let layout = compute_root_layout_size(root, 800.0, 600.0)
-  assert_approx(layout.x, 0.0)
-  assert_approx(layout.y, 0.0)
-  assert_approx(layout.width, 40.0)
-  assert_approx(layout.height, 20.0)
-  assert_approx(layout.children[0].x, 0.0)
-  assert_approx(layout.children[0].y, 0.0)
-  assert_approx(layout.children[0].width, 40.0)
-  assert_approx(layout.children[0].height, 20.0)
-  assert_approx(layout.children[0].children[0].x, 0.0)
-  assert_approx(layout.children[0].children[0].y, 0.0)
-  assert_approx(layout.children[0].children[0].width, 20.0)
-  assert_approx(layout.children[0].children[0].height, 10.0)
-  assert_approx(layout.children[0].children[1].x, 20.0)
-  assert_approx(layout.children[0].children[1].y, 0.0)
-  assert_approx(layout.children[0].children[1].width, 20.0)
-  assert_approx(layout.children[0].children[1].height, 10.0)
-  assert_approx(layout.children[0].children[2].x, 0.0)
-  assert_approx(layout.children[0].children[2].y, 10.0)
-  assert_approx(layout.children[0].children[2].width, 20.0)
-  assert_approx(layout.children[0].children[2].height, 10.0)
-  assert_approx(layout.children[0].children[3].x, 20.0)
-  assert_approx(layout.children[0].children[3].y, 10.0)
-  assert_approx(layout.children[0].children[3].width, 20.0)
-  assert_approx(layout.children[0].children[3].height, 10.0)
+  let layout = @taffy.compute_root_layout_size(root, 800.0, 600.0)
+  @taffy.assert_approx(layout.x, 0.0)
+  @taffy.assert_approx(layout.y, 0.0)
+  @taffy.assert_approx(layout.width, 40.0)
+  @taffy.assert_approx(layout.height, 20.0)
+  @taffy.assert_approx(layout.children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].width, 40.0)
+  @taffy.assert_approx(layout.children[0].height, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[1].x, 20.0)
+  @taffy.assert_approx(layout.children[0].children[1].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[1].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[1].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[2].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[2].y, 10.0)
+  @taffy.assert_approx(layout.children[0].children[2].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[2].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[3].x, 20.0)
+  @taffy.assert_approx(layout.children[0].children[3].y, 10.0)
+  @taffy.assert_approx(layout.children[0].children[3].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[3].height, 10.0)
 }
 
 ///|
@@ -290,113 +290,119 @@ test "taffy/gridflex_kitchen_sink" {
   )
   root_children.push(root_child0)
   let root = @node.Node::new("test-root", root_style, root_children)
-  let layout = compute_root_layout_size(root, 800.0, 600.0)
-  assert_approx(layout.x, 0.0)
-  assert_approx(layout.y, 0.0)
-  assert_approx(layout.width, 140.0)
-  assert_approx(layout.height, 20.0)
-  assert_approx(layout.children[0].x, 0.0)
-  assert_approx(layout.children[0].y, 0.0)
-  assert_approx(layout.children[0].width, 140.0)
-  assert_approx(layout.children[0].height, 20.0)
-  assert_approx(layout.children[0].children[0].x, 0.0)
-  assert_approx(layout.children[0].children[0].y, 0.0)
-  assert_approx(layout.children[0].children[0].width, 70.0)
-  assert_approx(layout.children[0].children[0].height, 10.0)
-  assert_approx(layout.children[0].children[0].children[0].x, 0.0)
-  assert_approx(layout.children[0].children[0].children[0].y, 0.0)
-  assert_approx(layout.children[0].children[0].children[0].width, 20.0)
-  assert_approx(layout.children[0].children[0].children[0].height, 10.0)
-  assert_approx(layout.children[0].children[0].children[1].x, 20.0)
-  assert_approx(layout.children[0].children[0].children[1].y, 0.0)
-  assert_approx(layout.children[0].children[0].children[1].width, 50.0)
-  assert_approx(layout.children[0].children[0].children[1].height, 10.0)
-  assert_approx(layout.children[0].children[0].children[1].children[0].x, 0.0)
-  assert_approx(layout.children[0].children[0].children[1].children[0].y, 0.0)
-  assert_approx(
+  let layout = @taffy.compute_root_layout_size(root, 800.0, 600.0)
+  @taffy.assert_approx(layout.x, 0.0)
+  @taffy.assert_approx(layout.y, 0.0)
+  @taffy.assert_approx(layout.width, 140.0)
+  @taffy.assert_approx(layout.height, 20.0)
+  @taffy.assert_approx(layout.children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].width, 140.0)
+  @taffy.assert_approx(layout.children[0].height, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].width, 70.0)
+  @taffy.assert_approx(layout.children[0].children[0].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[0].children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].children[0].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].children[0].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[0].children[1].x, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].children[1].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].children[1].width, 50.0)
+  @taffy.assert_approx(layout.children[0].children[0].children[1].height, 10.0)
+  @taffy.assert_approx(
+    layout.children[0].children[0].children[1].children[0].x,
+    0.0,
+  )
+  @taffy.assert_approx(
+    layout.children[0].children[0].children[1].children[0].y,
+    0.0,
+  )
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].width,
     20.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].height,
     10.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[0].x,
     0.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[0].y,
     0.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[0].width,
     20.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[0].height,
     3.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[1].x,
     20.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[1].y,
     0.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[1].width,
     2.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[1].height,
     3.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[2].x,
     0.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[2].y,
     3.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[2].width,
     20.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[2].height,
     1.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[3].x,
     20.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[3].y,
     3.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[3].width,
     2.0,
   )
-  assert_approx(
+  @taffy.assert_approx(
     layout.children[0].children[0].children[1].children[0].children[3].height,
     1.0,
   )
-  assert_approx(layout.children[0].children[1].x, 70.0)
-  assert_approx(layout.children[0].children[1].y, 0.0)
-  assert_approx(layout.children[0].children[1].width, 70.0)
-  assert_approx(layout.children[0].children[1].height, 10.0)
-  assert_approx(layout.children[0].children[2].x, 0.0)
-  assert_approx(layout.children[0].children[2].y, 10.0)
-  assert_approx(layout.children[0].children[2].width, 70.0)
-  assert_approx(layout.children[0].children[2].height, 10.0)
-  assert_approx(layout.children[0].children[3].x, 70.0)
-  assert_approx(layout.children[0].children[3].y, 10.0)
-  assert_approx(layout.children[0].children[3].width, 70.0)
-  assert_approx(layout.children[0].children[3].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[1].x, 70.0)
+  @taffy.assert_approx(layout.children[0].children[1].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[1].width, 70.0)
+  @taffy.assert_approx(layout.children[0].children[1].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[2].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[2].y, 10.0)
+  @taffy.assert_approx(layout.children[0].children[2].width, 70.0)
+  @taffy.assert_approx(layout.children[0].children[2].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[3].x, 70.0)
+  @taffy.assert_approx(layout.children[0].children[3].y, 10.0)
+  @taffy.assert_approx(layout.children[0].children[3].width, 70.0)
+  @taffy.assert_approx(layout.children[0].children[3].height, 10.0)
 }
 
 ///|
@@ -441,23 +447,23 @@ test "taffy/gridflex_kitchen_sink_minimise" {
   )
   root_children.push(root_child0)
   let root = @node.Node::new("test-root", root_style, root_children)
-  let layout = compute_root_layout_size(root, 800.0, 600.0)
-  assert_approx(layout.x, 0.0)
-  assert_approx(layout.y, 0.0)
-  assert_approx(layout.width, 100.0)
-  assert_approx(layout.height, 20.0)
-  assert_approx(layout.children[0].x, 0.0)
-  assert_approx(layout.children[0].y, 0.0)
-  assert_approx(layout.children[0].width, 100.0)
-  assert_approx(layout.children[0].height, 20.0)
-  assert_approx(layout.children[0].children[0].x, 0.0)
-  assert_approx(layout.children[0].children[0].y, 0.0)
-  assert_approx(layout.children[0].children[0].width, 50.0)
-  assert_approx(layout.children[0].children[0].height, 20.0)
-  assert_approx(layout.children[0].children[1].x, 50.0)
-  assert_approx(layout.children[0].children[1].y, 0.0)
-  assert_approx(layout.children[0].children[1].width, 50.0)
-  assert_approx(layout.children[0].children[1].height, 20.0)
+  let layout = @taffy.compute_root_layout_size(root, 800.0, 600.0)
+  @taffy.assert_approx(layout.x, 0.0)
+  @taffy.assert_approx(layout.y, 0.0)
+  @taffy.assert_approx(layout.width, 100.0)
+  @taffy.assert_approx(layout.height, 20.0)
+  @taffy.assert_approx(layout.children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].width, 100.0)
+  @taffy.assert_approx(layout.children[0].height, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].width, 50.0)
+  @taffy.assert_approx(layout.children[0].children[0].height, 20.0)
+  @taffy.assert_approx(layout.children[0].children[1].x, 50.0)
+  @taffy.assert_approx(layout.children[0].children[1].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[1].width, 50.0)
+  @taffy.assert_approx(layout.children[0].children[1].height, 20.0)
 }
 
 ///|
@@ -494,19 +500,19 @@ test "taffy/gridflex_kitchen_sink_minimise2" {
   )
   root_children.push(root_child0)
   let root = @node.Node::new("test-root", root_style, root_children)
-  let layout = compute_root_layout_size(root, 800.0, 600.0)
-  assert_approx(layout.x, 0.0)
-  assert_approx(layout.y, 0.0)
-  assert_approx(layout.width, 50.0)
-  assert_approx(layout.height, 20.0)
-  assert_approx(layout.children[0].x, 0.0)
-  assert_approx(layout.children[0].y, 0.0)
-  assert_approx(layout.children[0].width, 20.0)
-  assert_approx(layout.children[0].height, 20.0)
-  assert_approx(layout.children[0].children[0].x, 0.0)
-  assert_approx(layout.children[0].children[0].y, 0.0)
-  assert_approx(layout.children[0].children[0].width, 20.0)
-  assert_approx(layout.children[0].children[0].height, 20.0)
+  let layout = @taffy.compute_root_layout_size(root, 800.0, 600.0)
+  @taffy.assert_approx(layout.x, 0.0)
+  @taffy.assert_approx(layout.y, 0.0)
+  @taffy.assert_approx(layout.width, 50.0)
+  @taffy.assert_approx(layout.height, 20.0)
+  @taffy.assert_approx(layout.children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].width, 20.0)
+  @taffy.assert_approx(layout.children[0].height, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].height, 20.0)
 }
 
 ///|
@@ -572,31 +578,31 @@ test "taffy/gridflex_kitchen_sink_minimise3" {
   )
   root_children.push(root_child0)
   let root = @node.Node::new("test-root", root_style, root_children)
-  let layout = compute_root_layout_size(root, 800.0, 600.0)
-  assert_approx(layout.x, 0.0)
-  assert_approx(layout.y, 0.0)
-  assert_approx(layout.width, 50.0)
-  assert_approx(layout.height, 20.0)
-  assert_approx(layout.children[0].x, 0.0)
-  assert_approx(layout.children[0].y, 0.0)
-  assert_approx(layout.children[0].width, 20.0)
-  assert_approx(layout.children[0].height, 20.0)
-  assert_approx(layout.children[0].children[0].x, 0.0)
-  assert_approx(layout.children[0].children[0].y, 0.0)
-  assert_approx(layout.children[0].children[0].width, 20.0)
-  assert_approx(layout.children[0].children[0].height, 20.0)
-  assert_approx(layout.children[0].children[1].x, 20.0)
-  assert_approx(layout.children[0].children[1].y, 0.0)
-  assert_approx(layout.children[0].children[1].width, 2.0)
-  assert_approx(layout.children[0].children[1].height, 6.0)
-  assert_approx(layout.children[0].children[2].x, 0.0)
-  assert_approx(layout.children[0].children[2].y, 6.0)
-  assert_approx(layout.children[0].children[2].width, 20.0)
-  assert_approx(layout.children[0].children[2].height, 2.0)
-  assert_approx(layout.children[0].children[3].x, 20.0)
-  assert_approx(layout.children[0].children[3].y, 6.0)
-  assert_approx(layout.children[0].children[3].width, 2.0)
-  assert_approx(layout.children[0].children[3].height, 2.0)
+  let layout = @taffy.compute_root_layout_size(root, 800.0, 600.0)
+  @taffy.assert_approx(layout.x, 0.0)
+  @taffy.assert_approx(layout.y, 0.0)
+  @taffy.assert_approx(layout.width, 50.0)
+  @taffy.assert_approx(layout.height, 20.0)
+  @taffy.assert_approx(layout.children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].width, 20.0)
+  @taffy.assert_approx(layout.children[0].height, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].height, 20.0)
+  @taffy.assert_approx(layout.children[0].children[1].x, 20.0)
+  @taffy.assert_approx(layout.children[0].children[1].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[1].width, 2.0)
+  @taffy.assert_approx(layout.children[0].children[1].height, 6.0)
+  @taffy.assert_approx(layout.children[0].children[2].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[2].y, 6.0)
+  @taffy.assert_approx(layout.children[0].children[2].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[2].height, 2.0)
+  @taffy.assert_approx(layout.children[0].children[3].x, 20.0)
+  @taffy.assert_approx(layout.children[0].children[3].y, 6.0)
+  @taffy.assert_approx(layout.children[0].children[3].width, 2.0)
+  @taffy.assert_approx(layout.children[0].children[3].height, 2.0)
 }
 
 ///|
@@ -687,29 +693,29 @@ test "taffy/gridflex_row_integration" {
   )
   root_children.push(root_child0)
   let root = @node.Node::new("test-root", root_style, root_children)
-  let layout = compute_root_layout_size(root, 800.0, 600.0)
-  assert_approx(layout.x, 0.0)
-  assert_approx(layout.y, 0.0)
-  assert_approx(layout.width, 40.0)
-  assert_approx(layout.height, 20.0)
-  assert_approx(layout.children[0].x, 0.0)
-  assert_approx(layout.children[0].y, 0.0)
-  assert_approx(layout.children[0].width, 40.0)
-  assert_approx(layout.children[0].height, 20.0)
-  assert_approx(layout.children[0].children[0].x, 0.0)
-  assert_approx(layout.children[0].children[0].y, 0.0)
-  assert_approx(layout.children[0].children[0].width, 20.0)
-  assert_approx(layout.children[0].children[0].height, 10.0)
-  assert_approx(layout.children[0].children[1].x, 20.0)
-  assert_approx(layout.children[0].children[1].y, 0.0)
-  assert_approx(layout.children[0].children[1].width, 20.0)
-  assert_approx(layout.children[0].children[1].height, 10.0)
-  assert_approx(layout.children[0].children[2].x, 0.0)
-  assert_approx(layout.children[0].children[2].y, 10.0)
-  assert_approx(layout.children[0].children[2].width, 20.0)
-  assert_approx(layout.children[0].children[2].height, 10.0)
-  assert_approx(layout.children[0].children[3].x, 20.0)
-  assert_approx(layout.children[0].children[3].y, 10.0)
-  assert_approx(layout.children[0].children[3].width, 20.0)
-  assert_approx(layout.children[0].children[3].height, 10.0)
+  let layout = @taffy.compute_root_layout_size(root, 800.0, 600.0)
+  @taffy.assert_approx(layout.x, 0.0)
+  @taffy.assert_approx(layout.y, 0.0)
+  @taffy.assert_approx(layout.width, 40.0)
+  @taffy.assert_approx(layout.height, 20.0)
+  @taffy.assert_approx(layout.children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].width, 40.0)
+  @taffy.assert_approx(layout.children[0].height, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[0].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[0].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[1].x, 20.0)
+  @taffy.assert_approx(layout.children[0].children[1].y, 0.0)
+  @taffy.assert_approx(layout.children[0].children[1].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[1].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[2].x, 0.0)
+  @taffy.assert_approx(layout.children[0].children[2].y, 10.0)
+  @taffy.assert_approx(layout.children[0].children[2].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[2].height, 10.0)
+  @taffy.assert_approx(layout.children[0].children[3].x, 20.0)
+  @taffy.assert_approx(layout.children[0].children[3].y, 10.0)
+  @taffy.assert_approx(layout.children[0].children[3].width, 20.0)
+  @taffy.assert_approx(layout.children[0].children[3].height, 10.0)
 }

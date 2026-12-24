@@ -552,10 +552,10 @@ function assertionsToMoonBit(node: NodeTestData, varPath: string, indent: string
   const expectedX = varPath === 'layout' ? 0 : layout.x;
   const expectedY = varPath === 'layout' ? 0 : layout.y;
 
-  lines.push(`${indent}assert_approx(${varPath}.x, ${expectedX.toFixed(1)})`);
-  lines.push(`${indent}assert_approx(${varPath}.y, ${expectedY.toFixed(1)})`);
-  lines.push(`${indent}assert_approx(${varPath}.width, ${layout.width.toFixed(1)})`);
-  lines.push(`${indent}assert_approx(${varPath}.height, ${layout.height.toFixed(1)})`);
+  lines.push(`${indent}@taffy.assert_approx(${varPath}.x, ${expectedX.toFixed(1)})`);
+  lines.push(`${indent}@taffy.assert_approx(${varPath}.y, ${expectedY.toFixed(1)})`);
+  lines.push(`${indent}@taffy.assert_approx(${varPath}.width, ${layout.width.toFixed(1)})`);
+  lines.push(`${indent}@taffy.assert_approx(${varPath}.height, ${layout.height.toFixed(1)})`);
 
   for (let i = 0; i < node.children.length; i++) {
     lines.push(...assertionsToMoonBit(node.children[i], `${varPath}.children[${i}]`, indent));
@@ -577,12 +577,12 @@ function testCaseToMoonBit(tc: TestCase, layoutType: 'grid' | 'flex' | 'block' =
   lines.push('');
   if (layoutType === 'flex') {
     lines.push(`  let ctx : @types.LayoutContext = { available_width: ${tc.viewport.width.toFixed(1)}, available_height: Some(${tc.viewport.height.toFixed(1)}), sizing_mode: @types.MaxContent, viewport_width: ${tc.viewport.width.toFixed(1)}, viewport_height: ${tc.viewport.height.toFixed(1)}, stretch_width: false, stretch_height: false }`);
-    lines.push(`  let layout = @node.compute_flex_layout_with_dispatch(root, ctx, default_dispatch())`);
+    lines.push(`  let layout = @node.compute_flex_layout_with_dispatch(root, ctx, @taffy.default_dispatch())`);
   } else if (layoutType === 'block') {
     lines.push(`  let ctx : @types.LayoutContext = { available_width: ${tc.viewport.width.toFixed(1)}, available_height: Some(${tc.viewport.height.toFixed(1)}), sizing_mode: @types.MaxContent, viewport_width: ${tc.viewport.width.toFixed(1)}, viewport_height: ${tc.viewport.height.toFixed(1)}, stretch_width: false, stretch_height: false }`);
-    lines.push(`  let layout = compute_root_layout(root, ctx)`);
+    lines.push(`  let layout = @taffy.compute_root_layout(root, ctx)`);
   } else {
-    lines.push(`  let layout = compute_root_layout_size(root, ${tc.viewport.width.toFixed(1)}, ${tc.viewport.height.toFixed(1)})`);
+    lines.push(`  let layout = @taffy.compute_root_layout_size(root, ${tc.viewport.width.toFixed(1)}, ${tc.viewport.height.toFixed(1)})`);
   }
   lines.push('');
 
@@ -628,7 +628,7 @@ async function main() {
     console.log('  --flex       Generate tests using flex compute function');
     console.log('  --block      Generate tests using block compute function');
     console.log('  --grid       Generate tests using grid compute function (default)');
-    console.log('  --no-header  Skip generating assert_approx helper (for additional test files)');
+    console.log('  --no-header  Mark the output as an additional test file in its header comment');
     console.log('  --exclude=P  Exclude tests matching pattern P (comma-separated for multiple)');
     console.log('');
     console.log('Examples:');
@@ -691,27 +691,12 @@ async function main() {
   }
 
   // Write output
-  const headerWithHelper = `// Auto-generated from taffy test fixtures
+  // The shared helpers live in conformance/taffy/helpers.mbt; the generated
+  // blackbox tests reach them through the `@taffy` package alias.
+  const header = `// Auto-generated from taffy test fixtures
 // DO NOT EDIT - regenerate with: npm run gen-moonbit-tests
-
-///|
-/// Helper for approximate floating point comparison (tolerance: 0.1)
-fn assert_approx(actual : Double, expected : Double) -> Unit raise {
-  let tolerance = 0.1
-  let diff = if actual > expected { actual - expected } else { expected - actual }
-  if diff > tolerance {
-    raise Failure("assert_approx failed: actual=\\{actual}, expected=\\{expected}, diff=\\{diff}")
-  }
-}
-
+${noHeader ? '// Uses assert_approx from main gen_test.mbt\n' : ''}
 `;
-  const headerWithoutHelper = `// Auto-generated from taffy test fixtures
-// DO NOT EDIT - regenerate with: npm run gen-moonbit-tests
-// Uses assert_approx from main gen_test.mbt
-
-`;
-
-  const header = noHeader ? headerWithoutHelper : headerWithHelper;
   fs.writeFileSync(outputFile, header + tests.join('\n\n') + '\n');
   console.log(`Generated ${tests.length} tests, skipped ${skipped} (unsupported features)`);
   console.log(`Output written to: ${outputFile}`);

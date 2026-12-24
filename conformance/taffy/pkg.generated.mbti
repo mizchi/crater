@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "mizchi/crater-conformance/taffy"
 
 import {
@@ -24,4 +24,3 @@ pub fn exact_display_dispatch() -> @node.DispatchFn
 // Type aliases
 
 // Traits
-
