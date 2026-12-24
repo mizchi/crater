@@ -23,13 +23,13 @@ extern "js" fn quickjs_init() -> Bool =
 ///|
 /// FFI: Execute JavaScript code with DOM mock
 /// Uses QuickJS if initialized, otherwise falls back to Node.js vm
-/// Returns JSON: { success, value, logs, domOps, error? }
+/// Returns { success, value, logs, domOps, error? }
 extern "js" fn quickjs_execute_with_mock_dom(
   context_id : Int32,
   init_code : String,
   code : String,
   flush_async : Bool,
-) -> String =
+) -> JsRunResult =
   #| (contextId, initCode, code, flushAsync) => {
   #|   const persistentContexts = globalThis.__craterPersistentJsContexts || (globalThis.__craterPersistentJsContexts = new Map());
   #|   // Mock DOM setup code (shared between QuickJS and Node.js vm)
@@ -2560,8 +2560,9 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|       };
   #|       const stack = [frag];
   #|       const tokenRe = /<!--[\\s\\S]*?-->|<\\/?[A-Za-z0-9:_-]+[^>]*>|[^<]+/g;
+  #|       const source = String(html);
   #|       let match;
-  #|       while ((match = tokenRe.exec(String(html))) !== null) {
+  #|       while ((match = tokenRe.exec(source)) !== null) {
   #|         const token = match[0];
   #|         const current = stack[stack.length - 1];
   #|         if (token.startsWith('<!--')) {
@@ -2630,6 +2631,18 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|             try { el.setAttribute(attr.name, attr.value); } catch (e) {}
   #|           }
   #|           current.appendChild(el);
+  #|           if (lower === 'style' && !selfClosing) {
+  #|             // CSS is raw text up to the end tag: '<percentage>' in it is no
+  #|             // element, and '&amp;' is no entity.
+  #|             const endTagRe = /<\\/style[\\s\\/>]/gi;
+  #|             endTagRe.lastIndex = tokenRe.lastIndex;
+  #|             const endTag = endTagRe.exec(source);
+  #|             const end = endTag ? endTag.index : source.length;
+  #|             const css = source.slice(tokenRe.lastIndex, end);
+  #|             if (css !== '') el.appendChild(doc.createTextNode(css));
+  #|             tokenRe.lastIndex = end;
+  #|             continue;
+  #|           }
   #|           if (!selfClosing && !voidTags[lower]) {
   #|             stack.push(el);
   #|           }
@@ -3337,6 +3350,9 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|     }
   #|
   #|     const __customElementDefinitions = new Map();
+  #|     // Set by the first form-associated definition. Until then no element can
+  #|     // react to a form change, so mutations need not search the document.
+  #|     let __hasFormAssociatedDefinition = false;
   #|     const __customElementWhenDefined = new Map();
   #|     const __customElementConstructionStack = [];
   #|
@@ -3733,7 +3749,7 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|       }
   #|     }
   #|     function refreshFormAssociatedCustomElements(root) {
-  #|       if (!root) return;
+  #|       if (!root || !__hasFormAssociatedDefinition) return;
   #|       traverseCustomElementTree(root, (node) => {
   #|         updateFormAssociationForElement(node);
   #|         updateFormDisabledStateForElement(node);
@@ -4494,6 +4510,7 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|         observedAttributes,
   #|       };
   #|       __customElementDefinitions.set(normalizedName, definition);
+  #|       if (formAssociated) __hasFormAssociatedDefinition = true;
   #|       const pending = __customElementWhenDefined.get(normalizedName);
   #|       if (pending) {
   #|         pending.resolve(ctor);
@@ -9892,20 +9909,20 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|           const errorStr = vm.dump(initResult.error);
   #|           initResult.error.dispose();
   #|           try { vm.dispose(); } catch {}
-  #|           return JSON.stringify({
+  #|           return {
   #|             success: false, value: '', logs: [], domOps: [],
   #|             error: sanitizeErrorText(errorStr)
-  #|           });
+  #|           };
   #|         }
   #|         if (initResult.value) initResult.value.dispose();
   #|         entry = { kind: 'quickjs', vm };
   #|         persistentContexts.set(contextId, entry);
   #|       } catch (e) {
   #|         try { vm.dispose(); } catch {}
-  #|         return JSON.stringify({
+  #|         return {
   #|           success: false, value: '', logs: [], domOps: [],
   #|           error: buildErrorMessage(e)
-  #|         });
+  #|         };
   #|       }
   #|     } else {
   #|       try {
@@ -9923,10 +9940,10 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|       if (userCodeResult.error) {
   #|         const errorStr = vm.dump(userCodeResult.error);
   #|         userCodeResult.error.dispose();
-  #|         return JSON.stringify({
+  #|         return {
   #|           success: false, value: '', logs: [], domOps: [],
   #|           error: sanitizeErrorText(errorStr)
-  #|         });
+  #|         };
   #|       }
   #|       let userValue = 'undefined';
   #|       if (userCodeResult.value) {
@@ -9999,18 +10016,18 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|       if (collectResult.error) {
   #|         const errorStr = vm.dump(collectResult.error);
   #|         collectResult.error.dispose();
-  #|         return JSON.stringify({
+  #|         return {
   #|           success: false, value: '', logs: [], domOps: [],
   #|           error: sanitizeErrorText(errorStr)
-  #|         });
+  #|         };
   #|       }
   #|       const resultStr = vm.dump(collectResult.value);
   #|       collectResult.value.dispose();
   #|       const parsed = JSON.parse(resultStr);
-  #|       return JSON.stringify({
+  #|       return {
   #|         success: true, value: userValue,
   #|         logs: parsed.logs || [], domOps: parsed.domOps || []
-  #|       });
+  #|       };
   #|     } catch (e) {
   #|       let logs = [], domOps = [];
   #|       try {
@@ -10025,10 +10042,10 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|           collectResult.error.dispose();
   #|         }
   #|       } catch {}
-  #|       return JSON.stringify({
+  #|       return {
   #|         success: false, value: '', logs, domOps,
   #|         error: buildErrorMessage(e)
-  #|       });
+  #|       };
   #|     }
   #|   } else {
   #|     const vm = require('vm');
@@ -10041,10 +10058,10 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|         entry = { kind: 'node', vm, sandbox };
   #|         persistentContexts.set(contextId, entry);
   #|       } catch (e) {
-  #|         return JSON.stringify({
+  #|         return {
   #|           success: false, value: '', logs: [], domOps: [],
   #|           error: buildErrorMessage(e)
-  #|         });
+  #|         };
   #|       }
   #|     } else {
   #|       try {
@@ -10067,12 +10084,12 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|         }
   #|       }
   #|       const collected = entry.vm.runInContext('({ logs, domOps })', entry.sandbox, { timeout: 1000 });
-  #|       return JSON.stringify({
+  #|       return {
   #|         success: true,
   #|         value: userResult === undefined ? 'undefined' : String(userResult),
   #|         logs: collected.logs || [],
   #|         domOps: collected.domOps || []
-  #|       });
+  #|       };
   #|     } catch (e) {
   #|       let logs = [], domOps = [];
   #|       try {
@@ -10080,22 +10097,22 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|         logs = collected.logs || [];
   #|         domOps = collected.domOps || [];
   #|       } catch {}
-  #|       return JSON.stringify({
+  #|       return {
   #|         success: false, value: '',
   #|         logs, domOps,
   #|         error: buildErrorMessage(e)
-  #|       });
+  #|       };
   #|     }
   #|   }
   #| }
 
 ///|
-extern "js" fn quickjs_tick_with_mock_dom(context_id : Int32) -> String =
+extern "js" fn quickjs_tick_with_mock_dom(context_id : Int32) -> JsRunResult =
   #| (contextId) => {
   #|   const persistentContexts = globalThis.__craterPersistentJsContexts || (globalThis.__craterPersistentJsContexts = new Map());
   #|   const entry = persistentContexts.get(contextId);
   #|   if (!entry) {
-  #|     return JSON.stringify({ success: true, value: 'false', logs: [], domOps: [] });
+  #|     return { success: true, value: 'false', logs: [], domOps: [] };
   #|   }
   #|   const sanitizeErrorText = (value) => String(value).replace(/"/g, "'");
   #|   if (entry.kind === 'quickjs') {
@@ -10105,7 +10122,7 @@ extern "js" fn quickjs_tick_with_mock_dom(context_id : Int32) -> String =
   #|       if (resetResult.error) {
   #|         const errorStr = vm.dump(resetResult.error);
   #|         resetResult.error.dispose();
-  #|         return JSON.stringify({ success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(errorStr) });
+  #|         return { success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(errorStr) };
   #|       }
   #|       if (resetResult.value) resetResult.value.dispose();
   #|       let hadWork = false;
@@ -10116,7 +10133,7 @@ extern "js" fn quickjs_tick_with_mock_dom(context_id : Int32) -> String =
   #|       } else if (timerResult.error) {
   #|         const errorStr = vm.dump(timerResult.error);
   #|         timerResult.error.dispose();
-  #|         return JSON.stringify({ success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(errorStr) });
+  #|         return { success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(errorStr) };
   #|       }
   #|       if (!hadWork) {
   #|         const rafResult = vm.evalCode('_runOneAnimationFrame()');
@@ -10126,7 +10143,7 @@ extern "js" fn quickjs_tick_with_mock_dom(context_id : Int32) -> String =
   #|         } else if (rafResult.error) {
   #|           const errorStr = vm.dump(rafResult.error);
   #|           rafResult.error.dispose();
-  #|           return JSON.stringify({ success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(errorStr) });
+  #|           return { success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(errorStr) };
   #|         }
   #|       }
   #|       if (hadWork) {
@@ -10134,7 +10151,7 @@ extern "js" fn quickjs_tick_with_mock_dom(context_id : Int32) -> String =
   #|         if (flushResult.error) {
   #|           const errorStr = vm.dump(flushResult.error);
   #|           flushResult.error.dispose();
-  #|           return JSON.stringify({ success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(errorStr) });
+  #|           return { success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(errorStr) };
   #|         }
   #|         if (flushResult.value) flushResult.value.dispose();
   #|       }
@@ -10142,19 +10159,19 @@ extern "js" fn quickjs_tick_with_mock_dom(context_id : Int32) -> String =
   #|       if (collectResult.error) {
   #|         const errorStr = vm.dump(collectResult.error);
   #|         collectResult.error.dispose();
-  #|         return JSON.stringify({ success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(errorStr) });
+  #|         return { success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(errorStr) };
   #|       }
   #|       const resultStr = vm.dump(collectResult.value);
   #|       collectResult.value.dispose();
   #|       const parsed = JSON.parse(resultStr);
-  #|       return JSON.stringify({
+  #|       return {
   #|         success: true,
   #|         value: hadWork ? 'true' : 'false',
   #|         logs: parsed.logs || [],
   #|         domOps: parsed.domOps || []
-  #|       });
+  #|       };
   #|     } catch (e) {
-  #|       return JSON.stringify({ success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(e && e.message ? e.message : String(e)) });
+  #|       return { success: false, value: '', logs: [], domOps: [], error: sanitizeErrorText(e && e.message ? e.message : String(e)) };
   #|     }
   #|   }
   #|   try {
@@ -10167,19 +10184,19 @@ extern "js" fn quickjs_tick_with_mock_dom(context_id : Int32) -> String =
   #|       entry.vm.runInContext('_flushMicrotasks()', entry.sandbox, { timeout: 1000 });
   #|     }
   #|     const collected = entry.vm.runInContext('({ logs, domOps })', entry.sandbox, { timeout: 1000 });
-  #|     return JSON.stringify({
+  #|     return {
   #|       success: true,
   #|       value: hadWork ? 'true' : 'false',
   #|       logs: collected.logs || [],
   #|       domOps: collected.domOps || []
-  #|     });
+  #|     };
   #|   } catch (e) {
-  #|     return JSON.stringify({
+  #|     return {
   #|       success: false,
   #|       value: '',
   #|       logs: [],
   #|       domOps: [],
   #|       error: sanitizeErrorText(e && e.message ? e.message : String(e))
-  #|     });
+  #|     };
   #|   }
   #| }

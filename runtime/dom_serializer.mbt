@@ -480,7 +480,9 @@ fn serialize_node_to_snapshot_html(
       match dom.get_children(node_id) {
         Ok(children) =>
           for child in children {
-            serialize_node_to_snapshot_html(dom, child, buf)
+            if !write_style_text(dom, tag, child, buf) {
+              serialize_node_to_snapshot_html(dom, child, buf)
+            }
           }
         Err(_) => ()
       }
@@ -562,13 +564,33 @@ fn serialize_node_to_html_in_context(
         _ => shadow_host
       }
       for child in dom.get_composed_children(node_id, shadow_host~) {
-        serialize_node_to_html_in_context(dom, child, buf, child_shadow_host)
+        if !write_style_text(dom, tag, child, buf) {
+          serialize_node_to_html_in_context(dom, child, buf, child_shadow_host)
+        }
       }
       buf.write_string("</")
       buf.write_string(tag)
       buf.write_char('>')
     }
   }
+}
+
+///|
+/// Write a text child of a `<style>` element as it is. CSS is raw text in HTML:
+/// parsers do not decode entities in it, so `a > b` must not become `a &gt; b`.
+/// Returns false, writing nothing, for any other child.
+fn write_style_text(
+  dom : @dom.DomTree,
+  parent_tag : String,
+  child : @dom.NodeId,
+  buf : StringBuilder,
+) -> Bool {
+  guard parent_tag.to_lower() == "style" &&
+    dom.get_node_info(child) is Ok({ node_type: @dom.Text, node_value, .. }) else {
+    return false
+  }
+  buf.write_string(node_value)
+  true
 }
 
 ///|

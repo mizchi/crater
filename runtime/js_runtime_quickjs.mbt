@@ -79,12 +79,12 @@ impl JsRuntime for QuickJsRuntime with fn execute(
     ImmediateFlush => true
     DeferredFlush => false
   }
-  let result_json = quickjs_execute_with_mock_dom(
+  let run_result = quickjs_execute_with_mock_dom(
     context_id, dom_init_code, code, flush_async,
   )
 
   // Parse result
-  let (result, dom_ops) = parse_js_result_with_ops(result_json)
+  let (result, dom_ops) = read_run_result(run_result)
 
   // Apply DOM operations to actual DomTree
   apply_dom_ops(dom, dom_ops)
@@ -100,8 +100,8 @@ impl JsRuntime for QuickJsRuntime with fn tick(
 ) -> JsResult raise JsError {
   let _ = self
   update_context(context_id, dom)
-  let result_json = quickjs_tick_with_mock_dom(context_id)
-  let (result, dom_ops) = parse_js_result_with_ops(result_json)
+  let run_result = quickjs_tick_with_mock_dom(context_id)
+  let (result, dom_ops) = read_run_result(run_result)
   apply_dom_ops(dom, dom_ops)
   result
 }
