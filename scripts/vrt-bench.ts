@@ -15,7 +15,7 @@ interface CliOptions {
   markdownOutput?: string;
 }
 
-interface BenchEntry {
+export interface BenchEntry {
   index: number;
   testName: string;
 }
@@ -69,15 +69,14 @@ export interface VrtBenchRunSummary {
 const BENCH_MODULE_DIR = "benchmarks";
 const BENCH_PACKAGE = "mizchi/crater-benchmarks";
 const BENCH_SOURCE_FILE = "vrt_api_bench.mbt";
-const DRIVER_FILE_CANDIDATES = [
-  "_build/js/release/bench/mizchi/crater-benchmarks/__generated_driver_for_internal_test.mbt",
-  "_build/js/release/bench/benchmarks/__generated_driver_for_internal_test.mbt",
+const TEST_INFO_CANDIDATES = [
+  "_build/js/release/bench/mizchi/crater-benchmarks/__internal_test_info.json",
+  "_build/js/release/bench/benchmarks/__internal_test_info.json",
 ];
 const INTERNAL_RUNNER_CANDIDATES = [
   "_build/js/release/bench/mizchi/crater-benchmarks/crater-benchmarks.internal_test.js",
   "_build/js/release/bench/benchmarks/benchmarks.internal_test.js",
 ];
-const GENERATED_FILE_KEY = "vrt_api_bench.mbt";
 
 function usage(): string {
   return [
@@ -178,42 +177,34 @@ export function resolveArtifactPath(
   return resolved;
 }
 
-function readBenchEntries(): BenchEntry[] {
-  const driverPath = path.join(
-    process.cwd(),
-    resolveArtifactPath(DRIVER_FILE_CANDIDATES, "bench driver"),
-  );
-  const text = fs.readFileSync(driverPath, "utf8");
-  const lines = text.split("\n");
-  const start = lines.findIndex((line) =>
-    line.includes(`"${GENERATED_FILE_KEY}": {`)
-  );
-  if (start < 0) {
-    throw new Error(`Failed to locate ${GENERATED_FILE_KEY} in ${driverPath}`);
+// moon writes this metadata next to the bench bundle. Its shape is stable across
+// toolchains, unlike the generated MoonBit driver source.
+export function parseBenchEntries(info: unknown): BenchEntry[] {
+  const files = (info as { with_bench_args_tests?: Record<string, unknown> } | null)
+    ?.with_bench_args_tests;
+  const tests = files?.[BENCH_SOURCE_FILE];
+  if (!Array.isArray(tests)) {
+    return [];
   }
-
   const entries: BenchEntry[] = [];
-  const entryPattern = /^\s*(\d+): .*?\["([^"]+)"\]\),?$/;
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.startsWith("  },") || line.trim() === "}") {
-      break;
+  for (const test of tests as { index?: unknown; name?: unknown }[]) {
+    if (typeof test.index === "number" && typeof test.name === "string") {
+      entries.push({ index: test.index, testName: test.name });
     }
-    const match = line.match(entryPattern);
-    if (!match) {
-      continue;
-    }
-    entries.push({
-      index: Number.parseInt(match[1], 10),
-      testName: match[2],
-    });
   }
-
-  if (entries.length === 0) {
-    throw new Error(`No VRT bench entries found in ${driverPath}`);
-  }
-
   return entries.sort((a, b) => a.index - b.index);
+}
+
+function readBenchEntries(): BenchEntry[] {
+  const infoPath = path.join(
+    process.cwd(),
+    resolveArtifactPath(TEST_INFO_CANDIDATES, "bench test info"),
+  );
+  const entries = parseBenchEntries(JSON.parse(fs.readFileSync(infoPath, "utf8")));
+  if (entries.length === 0) {
+    throw new Error(`No VRT bench entries found in ${infoPath}`);
+  }
+  return entries;
 }
 
 function belongsToGroup(entry: BenchEntry, group: BenchGroup): boolean {
@@ -245,6 +236,12 @@ function compressRanges(entries: BenchEntry[]): BenchRange[] {
   return ranges;
 }
 
+// The bundle takes the selector moon itself passes, e.g. `file.mbt:0-3,19-21`.
+export function buildRunnerSelector(entries: BenchEntry[]): string {
+  const ranges = compressRanges(entries).map(({ start, end }) => `${start}-${end}`);
+  return `${BENCH_SOURCE_FILE}:${ranges.join(",")}`;
+}
+
 function listEntries(group: BenchGroup, entries: BenchEntry[]): void {
   console.log(`# VRT bench group: ${group}`);
   for (const entry of entries) {
@@ -257,11 +254,7 @@ function runSelectedEntries(entries: BenchEntry[]): string {
     process.cwd(),
     resolveArtifactPath(INTERNAL_RUNNER_CANDIDATES, "bench runner"),
   );
-  const ranges = compressRanges(entries);
-  const payload = JSON.stringify({
-    file_and_index: [[GENERATED_FILE_KEY, ranges]],
-  });
-  const result = spawnSync("node", [runnerPath, payload], {
+  const result = spawnSync("node", [runnerPath, buildRunnerSelector(entries)], {
     cwd: process.cwd(),
     encoding: "utf8",
   });
@@ -293,13 +286,15 @@ function asNumberArray(value: unknown): number[] {
 export function parseBenchRunOutput(
   output: string,
   group: BenchGroup,
+  entries: BenchEntry[],
 ): VrtBenchParsedRun {
+  const testNames = new Map(entries.map((entry) => [entry.index, entry.testName]));
   const rows: VrtBenchRow[] = [];
   const lines = output.split("\n");
 
   for (const line of lines) {
     const trimmed = line.trim();
-    if (!trimmed.startsWith("{") || !trimmed.includes("\"test_name\"")) {
+    if (!trimmed.startsWith("{") || !trimmed.includes("@BATCH_BENCH ")) {
       continue;
     }
 
@@ -310,11 +305,11 @@ export function parseBenchRunOutput(
       continue;
     }
 
-    const testName =
-      typeof parsed.test_name === "string" ? parsed.test_name : "";
-    const index = Number.parseInt(String(parsed.index ?? "-1"), 10);
+    // Results identify a bench by file and index only.
+    const index = typeof parsed.index === "number" ? parsed.index : -1;
+    const testName = testNames.get(index);
     const message = typeof parsed.message === "string" ? parsed.message : "";
-    if (!testName || !Number.isFinite(index)) {
+    if (parsed.file !== BENCH_SOURCE_FILE || testName === undefined) {
       continue;
     }
     if (!message.startsWith("@BATCH_BENCH ")) {
@@ -452,7 +447,16 @@ function main(): void {
   listEntries(options.group, selected);
   if (!options.listOnly) {
     const output = runSelectedEntries(selected);
-    writeOptionalReports(parseBenchRunOutput(output, options.group), options);
+    const parsed = parseBenchRunOutput(output, options.group, selected);
+    const missing = selected.filter((entry) =>
+      !parsed.rows.some((row) => row.index === entry.index)
+    );
+    if (missing.length > 0) {
+      throw new Error(
+        `No bench result for: ${missing.map((entry) => entry.testName).join(", ")}`,
+      );
+    }
+    writeOptionalReports(parsed, options);
   }
 }
 
