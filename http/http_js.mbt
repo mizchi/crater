@@ -22,7 +22,25 @@ fn init {
 }
 
 ///|
-/// Internal: fetch response as JSON string
+/// A finished response. The body crosses over as a plain JS string: wrapping it
+/// in JSON would mean escaping and unescaping every byte of every resource.
+#external
+priv type JsFetchResult
+
+///|
+extern "js" fn JsFetchResult::status(self : JsFetchResult) -> Int32 =
+  #| (result) => result.status
+
+///|
+extern "js" fn JsFetchResult::headers_json(self : JsFetchResult) -> String =
+  #| (result) => result.headersJson
+
+///|
+extern "js" fn JsFetchResult::body(self : JsFetchResult) -> String =
+  #| (result) => result.body
+
+///|
+/// Internal: run the request.
 /// Binary content types (image/*) are returned with base64-encoded body
 extern "js" fn js_fetch_internal(
   url : String,
@@ -30,7 +48,7 @@ extern "js" fn js_fetch_internal(
   headers_json : String,
   body_json : String,
   timeout_ms : Int32,
-) -> @js_async.Promise[String] =
+) -> @js_async.Promise[JsFetchResult] =
   #| async (url, method, headersJson, bodyJson, timeoutMs) => {
   #|   const headers = JSON.parse(headersJson);
   #|   const body = JSON.parse(bodyJson);
@@ -56,7 +74,7 @@ extern "js" fn js_fetch_internal(
   #|     } else {
   #|       responseBody = await res.text();
   #|     }
-  #|     return JSON.stringify({ status: res.status, headers: resHeaders, body: responseBody });
+  #|     return { status: res.status, headersJson: JSON.stringify(resHeaders), body: responseBody };
   #|   } catch (e) {
   #|     clearTimeout(timeoutId);
   #|     if (e.name === 'AbortError') {
@@ -88,112 +106,18 @@ fn body_to_json(body : String) -> String {
 }
 
 ///|
-/// Parse JSON response into HttpResponse
-#warnings("-unused_error_type")
-fn parse_response_json(json : String) -> HttpResponse raise HttpError {
-  // Simple JSON parsing for response
-  // Format: {"status":200,"headers":{"key":"value"},"body":"..."}
-  let status = extract_json_int(json, "status")
-  let body = extract_json_string(json, "body")
-  let headers = parse_headers_json(json)
-  { status, headers, body, }
-}
-
-///|
-/// Parse headers object from JSON response
+/// Parse the response headers object, lowercasing the names
 fn parse_headers_json(json_str : String) -> Map[String, String] {
   let headers : Map[String, String] = Map([])
-  if json_str.length() == 0 || json_str == "{}" {
-    return headers
-  }
   let json = @json.parse(json_str) catch { _ => return headers }
-  match json {
-    Object(map) =>
-      match map.get("headers") {
-        Some(Object(hmap)) =>
-          hmap.each(fn(k, v) {
-            match v {
-              String(s) => headers[k.to_lower()] = s
-              _ => ()
-            }
-          })
-        _ => ()
+  if json is Object(map) {
+    for k, v in map {
+      if v is String(value) {
+        headers[k.to_lower()] = value
       }
-    _ => ()
+    }
   }
   headers
-}
-
-///|
-/// Extract integer value from JSON by key
-fn extract_json_int(json : String, key : String) -> Int32 {
-  let pattern = "\"" + key + "\":"
-  match json.find(pattern) {
-    Some(idx) => {
-      let start = idx + pattern.length()
-      let mut end = start
-      let chars = json.to_array()
-      while end < chars.length() && chars[end] >= '0' && chars[end] <= '9' {
-        end = end + 1
-      }
-      try {
-        let num_str = json.unsafe_substring(start~, end~)
-        @string.parse_int(num_str)
-      } catch {
-        _ => 0
-      }
-    }
-    None => 0
-  }
-}
-
-///|
-/// Extract string value from JSON by key
-fn extract_json_string(json : String, key : String) -> String {
-  let pattern = "\"" + key + "\":\""
-  match json.find(pattern) {
-    Some(idx) => {
-      let start = idx + pattern.length()
-      let mut end = start
-      let chars = json.to_array()
-      while end < chars.length() {
-        if chars[end] == '"' && (end == start || chars[end - 1] != '\\') {
-          break
-        }
-        end = end + 1
-      }
-      unescape_json_string(json.unsafe_substring(start~, end~))
-    }
-    None => ""
-  }
-}
-
-///|
-/// Unescape JSON string
-fn unescape_json_string(s : String) -> String {
-  let buf = StringBuilder()
-  let chars = s.to_array()
-  let mut i = 0
-  while i < chars.length() {
-    if chars[i] == '\\' && i + 1 < chars.length() {
-      match chars[i + 1] {
-        'n' => buf.write_char('\n')
-        'r' => buf.write_char('\r')
-        't' => buf.write_char('\t')
-        '"' => buf.write_char('"')
-        '\\' => buf.write_char('\\')
-        c => {
-          buf.write_char('\\')
-          buf.write_char(c)
-        }
-      }
-      i = i + 2
-    } else {
-      buf.write_char(chars[i])
-      i = i + 1
-    }
-  }
-  buf.to_string()
 }
 
 ///|
@@ -213,10 +137,7 @@ pub async fn fetch(
     body_json,
     prepared.timeout_ms,
   )
-  let result_json = @js_async.Promise::wait(
-    promise,
-    abort_controller=controller,
-  ) catch {
+  let result = @js_async.Promise::wait(promise, abort_controller=controller) catch {
     err => {
       let msg = err.to_string()
       if msg.contains("TIMEOUT") {
@@ -225,6 +146,10 @@ pub async fn fetch(
       raise NetworkError(msg)
     }
   }
-  let response = parse_response_json(result_json)
+  let response : HttpResponse = {
+    status: result.status(),
+    headers: parse_headers_json(result.headers_json()),
+    body: result.body(),
+  }
   enforce_cors_response(url, prepared, response)
 }

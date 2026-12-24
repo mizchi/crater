@@ -20,7 +20,7 @@ import {
   "moonbitlang/core/encoding/utf8",
 }
 
-#cfg(target="native")
+#cfg(any(target="native", target="js"))
 import {
   "moonbitlang/core/async",
 } for "wbtest"
