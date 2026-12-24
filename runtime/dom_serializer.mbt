@@ -479,8 +479,12 @@ fn serialize_node_to_snapshot_html(
       }
       match dom.get_children(node_id) {
         Ok(children) =>
-          for child in children {
-            if !write_style_text(dom, tag, child, buf) {
+          if tag.to_lower() == "style" {
+            write_style_children(dom, children, buf, child => {
+              serialize_node_to_snapshot_html(dom, child, buf)
+            })
+          } else {
+            for child in children {
               serialize_node_to_snapshot_html(dom, child, buf)
             }
           }
@@ -563,8 +567,13 @@ fn serialize_node_to_html_in_context(
         Ok(Some(_)) => Some(node_id)
         _ => shadow_host
       }
-      for child in dom.get_composed_children(node_id, shadow_host~) {
-        if !write_style_text(dom, tag, child, buf) {
+      let children = dom.get_composed_children(node_id, shadow_host~)
+      if tag.to_lower() == "style" {
+        write_style_children(dom, children, buf, child => {
+          serialize_node_to_html_in_context(dom, child, buf, child_shadow_host)
+        })
+      } else {
+        for child in children {
           serialize_node_to_html_in_context(dom, child, buf, child_shadow_host)
         }
       }
@@ -576,21 +585,28 @@ fn serialize_node_to_html_in_context(
 }
 
 ///|
-/// Write a text child of a `<style>` element. CSS is raw text in HTML: parsers do
-/// not decode entities in it, so `a > b` must not become `a &gt; b`.
-/// Returns false, writing nothing, for any other child.
-fn write_style_text(
+/// Write the children of a `<style>` element. CSS is raw text in HTML: parsers do
+/// not decode entities in it, so `a > b` must not become `a &gt; b`. Text nodes
+/// next to each other are written as one text, which they are for a parser.
+fn write_style_children(
   dom : @dom.DomTree,
-  parent_tag : String,
-  child : @dom.NodeId,
+  children : Array[@dom.NodeId],
   buf : StringBuilder,
-) -> Bool {
-  guard parent_tag.to_lower() == "style" &&
-    dom.get_node_info(child) is Ok({ node_type: @dom.Text, node_value, .. }) else {
-    return false
+  write_other : (@dom.NodeId) -> Unit,
+) -> Unit {
+  let css = StringBuilder()
+  for child in children {
+    match dom.get_node_info(child) {
+      Ok({ node_type: @dom.Text, node_value, .. }) =>
+        css.write_string(node_value)
+      _ => {
+        write_css_text(css.to_string(), buf)
+        css.reset()
+        write_other(child)
+      }
+    }
   }
-  write_css_text(node_value, buf)
-  true
+  write_css_text(css.to_string(), buf)
 }
 
 ///|

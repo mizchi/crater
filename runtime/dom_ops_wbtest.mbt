@@ -180,6 +180,18 @@ test "style text that looks like a tag stays in its style element" {
     #|<html><body><style>a::after{content:"\3c /STYLE><p>x\3c /p>\3c /body>"} /* \3c Body> <b */ @media (400px<width){}</style>end</body></html>
   assert_eq(snapshot, expected)
   assert_eq(serialize_dom_to_html(dom), expected)
+  // Text nodes next to each other are one text once they are written.
+  let split = run(
+    (
+      #|const style = document.createElement('style');
+      #|style.append('/* <', '/style><bo', 'dy><', '/body> */');
+      #|document.body.append(style, 'end');
+    ),
+  )
+  let expected =
+    #|<html><body><style>/* \3c /style>\3c body>\3c /body> */</style>end</body></html>
+  assert_eq(serialize_dom_to_snapshot_html(split), expected)
+  assert_eq(serialize_dom_to_html(split), expected)
 }
 
 ///|
