@@ -137,7 +137,20 @@ async fn Browser::prefetch_images(self : Browser) -> Unit {
   if self.html_content.length() == 0 {
     return
   }
-  let pending : Array[(String, String)] = []
+  let pending = self.images_to_fetch()
+  if !self.load_images || pending.is_empty() {
+    return
+  }
+  for images in pending.chunks(MAX_PENDING_IMAGE_BODIES) {
+    self.prefetch_image_batch(images.to_owned())
+  }
+}
+
+///|
+/// Cache the `data:` images of the page, and list the others that are not cached
+/// yet as (src attribute, absolute URL), each once.
+fn Browser::images_to_fetch(self : Browser) -> Array[(String, String)] {
+  let pending : Map[String, String] = Map([])
   for src in extract_img_srcs(self.html_content) {
     if self.image_cache.contains(src) {
       continue
@@ -150,15 +163,10 @@ async fn Browser::prefetch_images(self : Browser) -> Unit {
     }
     let abs_url = resolve_url(self.current_url, src)
     if abs_url.length() > 0 {
-      pending.push((src, abs_url))
+      pending[src] = abs_url
     }
   }
-  if !self.load_images || pending.is_empty() {
-    return
-  }
-  for images in pending.chunks(MAX_PENDING_IMAGE_BODIES) {
-    self.prefetch_image_batch(images.to_owned())
-  }
+  pending.to_array()
 }
 
 ///|
@@ -174,10 +182,6 @@ async fn Browser::prefetch_image_batch(
   )
   for image in images {
     let (src, abs_url) = image
-    // The same image can appear more than once
-    if self.image_cache.contains(src) {
-      continue
-    }
     guard responses.get(abs_url) is Some(Ok(body)) && body.length() > 0 else {
       continue
     }

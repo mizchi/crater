@@ -659,6 +659,16 @@ fn parse_args_list(args : Array[String]) -> Options {
 }
 
 ///|
+/// Print the report of `--css-report` for the page that was shown. It comes after
+/// all other output: drawing a page clears the screen, and what is printed on the
+/// alternate screen is lost with it.
+fn print_css_report(browser : @shell.Browser, options : Options) -> Unit {
+  if options.css_report {
+    browser.print_css_support()
+  }
+}
+
+///|
 /// Entry point - async main
 async fn main {
   let options = parse_args()
@@ -693,7 +703,6 @@ async fn main {
     let _ = @font_provider.install_system_glyph_provider()
   }
   browser.set_load_images(output_draws_images(options))
-  browser.set_report_css_support(options.css_report)
   // Set dark mode if requested
   if options.dark {
     browser.set_dark_mode(true)
@@ -725,6 +734,7 @@ async fn main {
       err => println("Navigation error: \{err}")
     }
     render_page(browser, options, resolved_output_mode)
+    print_css_report(browser, options)
     return
   }
   // Headless mode: render and exit without interaction
@@ -738,6 +748,7 @@ async fn main {
       }
       let text_output = browser.render_text_full_page()
       @tui.print_raw(text_output)
+      print_css_report(browser, options)
       return
     }
     Viewport => {
@@ -749,6 +760,7 @@ async fn main {
       }
       let text_output = browser.render_output(@shell.OutputMode::Text)
       @tui.print_raw(text_output)
+      print_css_report(browser, options)
       return
     }
     Off => ()
@@ -772,6 +784,7 @@ async fn main {
   render_page(browser, options, resolved_output_mode)
   // Only enter interactive mode for sixel or text mode
   if !options.sixel && !options.kitty && !options.text {
+    print_css_report(browser, options)
     return
   }
   // Main event loop
@@ -787,6 +800,7 @@ async fn main {
         @tui.print_raw(@tui.disable_mouse())
         @tui.print_raw(@tui.show_cursor())
         @tui.print_raw(@tui.exit_alt_screen())
+        print_css_report(browser, options)
         println("Goodbye!")
         running = false
       }

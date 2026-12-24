@@ -109,8 +109,6 @@ struct Browser {
   mut prepared_render_document_dark : Bool
   /// Whether navigation downloads the page's images
   mut load_images : Bool
-  /// Whether navigation prints which external CSS is not supported
-  mut report_css_support : Bool
   /// Styled render node shared by the text, graphics and accessibility passes
   mut styled_render : StyledRender?
   /// Cached render node for graphics output modes
@@ -257,7 +255,6 @@ pub fn Browser::new(
     prepared_render_document: None,
     prepared_render_document_dark: false,
     load_images: true,
-    report_css_support: false,
     styled_render: None,
     graphics_render_node: None,
     graphics_layout: None,

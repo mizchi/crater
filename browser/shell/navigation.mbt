@@ -119,9 +119,6 @@ async fn Browser::load_url_request(
       _ => [] // Fallback to no external CSS on error
     },
   )
-  if self.report_css_support {
-    @browser_helpers.report_css_support(self.external_css)
-  }
   let t2 = perf_now()
   self.reset_content_view_position()
   self.ensure_parsed_content_document()

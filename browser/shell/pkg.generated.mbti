@@ -50,6 +50,7 @@ pub fn Browser::pointer_down_at(Self, Int32, Int32) -> Bool
 pub fn Browser::pointer_move_at(Self, Int32, Int32) -> Bool
 pub async fn Browser::pointer_up_at(Self, Int32, Int32) -> Bool raise @crater-browser-http.HttpError
 pub fn Browser::prev_link(Self) -> Unit
+pub fn Browser::print_css_support(Self) -> Unit
 pub fn Browser::process_hint_char(Self, String) -> String?
 pub fn Browser::render_output(Self, OutputMode) -> String
 pub fn Browser::render_text_full_page(Self) -> String
@@ -66,7 +67,6 @@ pub fn Browser::set_incremental_reflow(Self, Bool) -> Unit
 pub fn Browser::set_js_runtime(Self, &@crater-browser-runtime.JsRuntime) -> Unit
 pub fn Browser::set_load_images(Self, Bool) -> Unit
 pub fn Browser::set_no_color(Self, Bool) -> Unit
-pub fn Browser::set_report_css_support(Self, Bool) -> Unit
 pub fn Browser::set_request_sandbox(Self, @crater-browser-http.RequestSandbox) -> Unit
 pub fn Browser::tick_js(Self) -> Bool
 pub fn Browser::toggle_dark_mode(Self) -> Unit

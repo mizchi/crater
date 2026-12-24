@@ -121,3 +121,26 @@ async test "set_load_images controls whether images are downloaded" {
   assert_eq(show(true), (true, true))
   assert_eq(show(false), (false, true))
 }
+
+///|
+test "an image that a page shows many times is fetched once" {
+  let browser = Browser::new(160, 80, terminal_cols=20)
+  let icon = "<img src=\"/icon.svg\">"
+  browser.set_html_content(
+    "<img src=\"/logo.svg\">" +
+    icon.repeat(MAX_PENDING_IMAGE_BODIES + 1) +
+    "<img src=\"data:image/png;base64,iVBORw0KGgo=\">",
+  )
+  browser.current_url = "https://images.test/page"
+  debug_inspect(
+    browser.images_to_fetch(),
+    content=(
+      #|[
+      #|  ("/logo.svg", "https://images.test/logo.svg"),
+      #|  ("/icon.svg", "https://images.test/icon.svg"),
+      #|]
+    ),
+  )
+  browser.cache_image_data("/logo.svg", "svg:<svg/>")
+  inspect(browser.images_to_fetch().length(), content="1")
+}
