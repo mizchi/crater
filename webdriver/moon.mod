@@ -6,7 +6,7 @@ import {
   "mizchi/css@0.8.2",
   "mizchi/crater-core@0.19.3",
   "mizchi/crater-network@0.19.3",
-  "mizchi/font@0.8.0",
+  "mizchi/font@0.8.2",
   "mizchi/image@0.5.0",
   "mizchi/svg@0.2.3",
   "mizchi/crater-dom@0.19.3",

@@ -5,18 +5,6 @@ import process from "node:process"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
-function read_stdin() {
-  return new Promise((resolve, reject) => {
-    let text = ""
-    process.stdin.setEncoding("utf8")
-    process.stdin.on("data", (chunk) => {
-      text += chunk
-    })
-    process.stdin.on("end", () => resolve(text))
-    process.stdin.on("error", reject)
-  })
-}
-
 function read_json(file_path) {
   return JSON.parse(fs.readFileSync(file_path, "utf8"))
 }
@@ -209,17 +197,18 @@ function emit_no_v8(reason) {
   process.stdout.write(JSON.stringify({ vars: {} }))
 }
 
+// Moon passes the manifest path in `MOON_MOD` and runs the script from the module
+// root; the JSON it used to write to stdin is deprecated. The workspace root needs
+// no separate input because `resolve_v8_module_root` also searches ancestors.
+export function prebuild_module_root(env = process.env, cwd = process.cwd()) {
+  return env.MOON_MOD ? path.dirname(path.resolve(cwd, env.MOON_MOD)) : cwd
+}
+
 export async function main() {
-  const raw_input = await read_stdin()
-  const input = raw_input.trim() === "" ? {} : JSON.parse(raw_input)
-  const module_root = input.paths?.module_root ?? process.cwd()
-  const workspace_root = input.paths?.workspace_root
+  const module_root = prebuild_module_root()
   let v8_root
   try {
-    v8_root = resolve_v8_module_root(module_root, [
-      process.cwd(),
-      workspace_root,
-    ])
+    v8_root = resolve_v8_module_root(module_root, [process.cwd()])
   } catch (err) {
     if (v8_optional()) {
       emit_no_v8(`failed to locate mizchi/v8 (${err.message})`)
