@@ -132,8 +132,8 @@ async fn Browser::prefetch_images(self : Browser) -> Unit {
   if self.html_content.length() == 0 {
     return
   }
-  let srcs = extract_img_srcs(self.html_content)
-  for src in srcs {
+  let pending : Array[(String, String)] = []
+  for src in extract_img_srcs(self.html_content) {
     if self.image_cache.contains(src) {
       continue
     }
@@ -144,25 +144,25 @@ async fn Browser::prefetch_images(self : Browser) -> Unit {
       continue
     }
     let abs_url = resolve_url(self.current_url, src)
-    if abs_url.length() == 0 {
+    if abs_url.length() > 0 {
+      pending.push((src, abs_url))
+    }
+  }
+  if !self.load_images || pending.is_empty() {
+    return
+  }
+  let responses = fetch_subresources(
+    pending.map(image => image.1),
+    { ..@http.FetchOptions::default(), sandbox: self.request_sandbox, },
+    self.profile.http_cache(),
+  )
+  for image in pending {
+    let (src, abs_url) = image
+    // The same image can appear more than once
+    if self.image_cache.contains(src) {
       continue
     }
-    let body = try {
-      let options = {
-        ..@http.FetchOptions::default(),
-        sandbox: self.request_sandbox,
-      }
-      let response = @http_cache.cached_fetch_async(
-        url=abs_url,
-        options~,
-        cache=self.profile.http_cache(),
-        fetcher=http_fetch_adapter,
-      )
-      response.body
-    } catch {
-      _ => continue
-    }
-    if body.length() == 0 {
+    guard responses.get(abs_url) is Some(Ok(body)) && body.length() > 0 else {
       continue
     }
     let is_svg = abs_url.to_lower().has_suffix(".svg") ||

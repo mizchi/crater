@@ -107,6 +107,10 @@ struct Browser {
   mut prepared_render_document : @renderer.PreparedRenderDocument?
   /// Color-scheme flag used by prepared_render_document
   mut prepared_render_document_dark : Bool
+  /// Whether navigation downloads the page's images
+  mut load_images : Bool
+  /// Styled render node shared by the text, graphics and accessibility passes
+  mut styled_render : StyledRender?
   /// Cached render node for graphics output modes
   mut graphics_render_node : @layout.Node?
   /// Cached layout for graphics output modes
@@ -250,6 +254,8 @@ pub fn Browser::new(
     prepared_external_css: None,
     prepared_render_document: None,
     prepared_render_document_dark: false,
+    load_images: true,
+    styled_render: None,
     graphics_render_node: None,
     graphics_layout: None,
     graphics_render_dark: false,

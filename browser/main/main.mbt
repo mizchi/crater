@@ -394,6 +394,14 @@ fn needs_rendered_content_output(options : Options) -> Bool {
 }
 
 ///|
+/// Whether the requested output contains images. The interactive modes and the
+/// viewport snapshot do, text included: it overlays them with Kitty graphics.
+/// The full-page snapshot and the extracted content are text only.
+fn output_draws_images(options : Options) -> Bool {
+  !(options.headless is Full) && !needs_rendered_content_output(options)
+}
+
+///|
 /// Render and display the current page
 async fn render_page(
   browser : @shell.Browser,
@@ -674,6 +682,7 @@ async fn main {
   if is_graphics_output_mode(resolved_output_mode) {
     let _ = @font_provider.install_system_glyph_provider()
   }
+  browser.set_load_images(output_draws_images(options))
   // Set dark mode if requested
   if options.dark {
     browser.set_dark_mode(true)

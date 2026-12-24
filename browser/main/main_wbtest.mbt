@@ -120,3 +120,17 @@ test "detect_terminal_graphics_support recognizes sixel envs" {
   inspect(support.kitty, content="false")
   inspect(support.sixel, content="true")
 }
+
+///|
+test "images are skipped only for outputs that never draw them" {
+  let draws = fn(args : Array[String]) {
+    output_draws_images(parse_args_list([..args, "https://example.com"]))
+  }
+  inspect(draws(["--text"]), content="true")
+  inspect(draws(["--sixel"]), content="true")
+  inspect(draws(["--kitty"]), content="true")
+  // The viewport snapshot overlays images on the text.
+  inspect(draws(["--headless"]), content="true")
+  inspect(draws(["--headless=full"]), content="false")
+  inspect(draws(["--extract-main"]), content="false")
+}
