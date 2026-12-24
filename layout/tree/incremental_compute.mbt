@@ -488,6 +488,8 @@ pub fn compute_tree_incremental(
     @layout_types.Definite,
     tree.viewport_width,
     Some(tree.viewport_height),
+    viewport_width=tree.viewport_width,
+    viewport_height=tree.viewport_height,
   )
   let result = compute_node(tree.root, constraint, stats)
 

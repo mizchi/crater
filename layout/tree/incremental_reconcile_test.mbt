@@ -159,3 +159,35 @@ test "reconcile_from: an appended child is detected structurally and recomputed"
   let full2 = @tree.LayoutTree::from_node(row2b, 400.0, 200.0).compute_incremental()
   inspect(recon_sig(incr) == recon_sig(full2), content="true")
 }
+
+///|
+test "an incremental layout knows the size of the viewport" {
+  @dispatch.setup()
+  let fixed = {
+    ..@style.Style::default(),
+    position: @types.Fixed,
+    inset: {
+      left: @types.Auto,
+      top: @types.Auto,
+      right: @types.Length(10.0),
+      bottom: @types.Length(20.0),
+    },
+    width: @types.Length(50.0),
+    height: @types.Length(30.0),
+  }
+  let root = @node.Node::new(
+    "page",
+    { ..@style.Style::default(), display: @types.Block, },
+    [
+      @node.Node::new("block", recon_box_style(100.0, 40.0), [
+        @node.Node::leaf("fixed", fixed),
+      ]),
+    ],
+  )
+  let drawn = @tree.LayoutTree::from_node(root, 400.0, 300.0).compute_incremental()
+  let box = drawn.children[0].children[0]
+  inspect(
+    "\{box.x} \{box.y} \{box.width} \{box.height}",
+    content="340 250 50 30",
+  )
+}
