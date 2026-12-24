@@ -127,6 +127,11 @@ fn Browser::cache_image_data(
 }
 
 ///|
+/// Images whose response bodies are held at the same time. Bodies wait here
+/// until their batch is complete, outside the budget of the image cache.
+const MAX_PENDING_IMAGE_BODIES : Int32 = 32
+
+///|
 /// Prefetch images from HTML and cache rendered kitty graphics data
 async fn Browser::prefetch_images(self : Browser) -> Unit {
   if self.html_content.length() == 0 {
@@ -151,12 +156,23 @@ async fn Browser::prefetch_images(self : Browser) -> Unit {
   if !self.load_images || pending.is_empty() {
     return
   }
+  for images in pending.chunks(MAX_PENDING_IMAGE_BODIES) {
+    self.prefetch_image_batch(images.to_owned())
+  }
+}
+
+///|
+/// Fetch some images, given as (src attribute, absolute URL), and cache them.
+async fn Browser::prefetch_image_batch(
+  self : Browser,
+  images : Array[(String, String)],
+) -> Unit {
   let responses = fetch_subresources(
-    pending.map(image => image.1),
+    images.map(image => image.1),
     { ..@http.FetchOptions::default(), sandbox: self.request_sandbox, },
     self.profile.http_cache(),
   )
-  for image in pending {
+  for image in images {
     let (src, abs_url) = image
     // The same image can appear more than once
     if self.image_cache.contains(src) {
