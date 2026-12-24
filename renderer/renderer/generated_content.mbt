@@ -704,6 +704,7 @@ fn apply_generated_pseudo_host_style_offsets(
 fn resolve_element_counter_pseudos(
   incoming_counters : Map[String, CounterEntry],
   selector_elem : @css.Element,
+  cascaded : @css.CascadedValues?,
   style : @style.Style,
   stylesheets : Array[@css.Stylesheet],
   ctx : RenderContext,
@@ -720,9 +721,7 @@ fn resolve_element_counter_pseudos(
   let own_counters = if stylesheets.length() == 0 {
     incoming_counters
   } else {
-    compute_element_own_counters(
-      incoming_counters, selector_elem, style, stylesheets, ctx, owner_id,
-    )
+    compute_element_own_counters(incoming_counters, cascaded, style, owner_id)
   }
   let before_pseudo = if below_viewport || stylesheets.length() == 0 {
     None
@@ -845,8 +844,10 @@ fn resolve_pseudo_spec_fast(
   let mut position_relative = false
   let mut out_of_flow = false
   let mut left_offset = 0.0
-  let pseudo_css_vars = clone_string_map(css_vars)
-  let mut generated_style = pseudo_base_style_from_host(host_style)
+  // Few elements have generated content, so copy these for the first match only.
+  let mut matched = false
+  let mut pseudo_css_vars = css_vars
+  let mut generated_style = host_style
   let index = match pseudo_kind {
     Before => active_before_index.val
     After => active_after_index.val
@@ -871,6 +872,11 @@ fn resolve_pseudo_spec_fast(
         selector_text_fallback_matches(rule.base_selector_text, selector_elem)
     }
     if matches_selector {
+      if !matched {
+        matched = true
+        pseudo_css_vars = clone_string_map(css_vars)
+        generated_style = pseudo_base_style_from_host(host_style)
+      }
       for decl in rule.declarations {
         match decl.value {
           @css.PropertyValue::Value(v) => {
@@ -935,21 +941,9 @@ fn resolve_pseudo_spec_fast(
 
 ///|
 fn get_counter_directives(
-  selector_elem : @css.Element,
-  stylesheets : Array[@css.Stylesheet],
-  ctx : RenderContext,
+  cascaded : @css.CascadedValues?,
 ) -> (Array[CounterDirective], Array[CounterDirective]) {
-  let media_env = @css.MediaEnvironment::with_color_scheme(
-    ctx.viewport_width,
-    ctx.viewport_height,
-    ctx.color_scheme,
-  )
-  let cascaded = @css.cascade_element_with_media(
-    selector_elem,
-    stylesheets,
-    [],
-    Some(media_env),
-  )
+  guard cascaded is Some(cascaded) else { return ([], []) }
   let reset_raw = match cascaded.get_value("counter-reset") {
     Some(v) => v
     None => ""
@@ -1010,17 +1004,13 @@ fn establishes_style_containment_scope(style : @style.Style) -> Bool {
 ///|
 fn compute_element_own_counters(
   incoming_counters : Map[String, CounterEntry],
-  selector_elem : @css.Element,
+  cascaded : @css.CascadedValues?,
   style : @style.Style,
-  stylesheets : Array[@css.Stylesheet],
-  ctx : RenderContext,
   owner_id : String,
 ) -> Map[String, CounterEntry] {
   let own_counters = copy_counter_state(incoming_counters)
   let is_style_scope = establishes_style_containment_scope(style)
-  let (counter_resets, counter_increments) = get_counter_directives(
-    selector_elem, stylesheets, ctx,
-  )
+  let (counter_resets, counter_increments) = get_counter_directives(cascaded)
   apply_counter_reset_directives(
     own_counters, counter_resets, owner_id, is_style_scope,
   )

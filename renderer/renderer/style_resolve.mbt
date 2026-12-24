@@ -766,6 +766,23 @@ fn compute_element_style_indexed(
   parent_style : @style.Style?,
   css_vars : Map[String, String],
 ) -> @style.Style {
+  compute_element_cascade(
+    selector_elem, inline_css, indexed_stylesheets, is_root, ctx, parent_style, css_vars,
+  ).style
+}
+
+///|
+/// Like `compute_element_style_indexed`, but also returns the cascaded values, for
+/// callers that need the custom properties too.
+fn compute_element_cascade(
+  selector_elem : @css.Element,
+  inline_css : String?,
+  indexed_stylesheets : Array[@css.IndexedStylesheet],
+  is_root : Bool,
+  ctx : RenderContext,
+  parent_style : @style.Style?,
+  css_vars : Map[String, String],
+) -> ElementCascade {
   let cascaded = if indexed_stylesheets.length() > 0 {
     // Create media environment for media query evaluation only when needed.
     let media_env = @css.MediaEnvironment::with_color_scheme(
@@ -784,9 +801,10 @@ fn compute_element_style_indexed(
   } else {
     None
   }
-  apply_cascaded_to_style(
+  let style = apply_cascaded_to_style(
     cascaded, selector_elem, inline_css, is_root, ctx, parent_style, css_vars,
   )
+  { cascaded, style, }
 }
 
 ///|
@@ -1295,34 +1313,6 @@ fn apply_cascaded_to_style(
     _ => ()
   }
   adjusted
-}
-
-///|
-fn compute_element_css_vars_indexed(
-  selector_elem : @css.Element,
-  inline_css : String?,
-  indexed_stylesheets : Array[@css.IndexedStylesheet],
-  ctx : RenderContext,
-  css_vars : Map[String, String],
-) -> Map[String, String] {
-  let cascaded = if indexed_stylesheets.length() > 0 {
-    let media_env = @css.MediaEnvironment::with_color_scheme(
-      ctx.viewport_width,
-      ctx.viewport_height,
-      ctx.color_scheme,
-    )
-    Some(
-      @css.cascade_element_indexed(
-        selector_elem,
-        indexed_stylesheets,
-        [],
-        Some(media_env),
-      ),
-    )
-  } else {
-    None
-  }
-  compute_element_css_vars(cascaded, inline_css, css_vars)
 }
 
 ///|

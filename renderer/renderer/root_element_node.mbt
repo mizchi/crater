@@ -24,7 +24,7 @@ fn element_to_node_with_styles(
     html_to_selector_element(elem, parent)
   }
 
-  let computed_style = compute_element_style_indexed(
+  let { cascaded, style: computed_style, } = compute_element_cascade(
     selector_elem,
     elem.style,
     effective_sheets,
@@ -41,16 +41,15 @@ fn element_to_node_with_styles(
     tag_lower, computed_style, parent_is_svg,
   )
   let style = apply_table_attributes(elem, tag_lower, computed_style)
-  let element_css_vars = compute_element_css_vars_indexed(
-    selector_elem,
+  let element_css_vars = compute_element_css_vars(
+    cascaded,
     elem.style,
-    effective_sheets,
-    ctx,
     css_vars,
   )
   let (own_counters, before_pseudo, after_pseudo, style) = resolve_element_counter_pseudos(
     incoming_counters,
     selector_elem,
+    cascaded,
     style,
     stylesheets,
     ctx,

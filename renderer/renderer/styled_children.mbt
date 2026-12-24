@@ -51,17 +51,10 @@ fn build_styled_element_children(
   }
   let include_selector_match_data = indexed_stylesheets.length() > 0
   let mut prev_sibling_counters : Map[String, CounterEntry]? = None
-  let mut prev_selector_sibling : @css.Element? = None
+  let child_styles = ChildStyles::new(
+    remaining_children, selector_elem, style, indexed_stylesheets, ctx, element_css_vars,
+  )
   let mut element_child_index = 0
-  let mut element_child_count = 0
-  if include_selector_match_data {
-    for child in remaining_children {
-      match child {
-        @html.Node::Element(_) => element_child_count = element_child_count + 1
-        _ => ()
-      }
-    }
-  }
 
   for i, child in remaining_children {
     match child {
@@ -83,32 +76,27 @@ fn build_styled_element_children(
             None => copy_counter_state(child_seed_counters)
           }
         }
-        let child_selector = if include_selector_match_data {
-          html_to_selector_element_with_parent(
-            child_elem, selector_elem, element_child_index, element_child_count,
-            prev_selector_sibling,
-          )
+        // Below the visible part, nodes have neither styles nor counters, and
+        // once that starts it lasts to the end of the document.
+        let child_style = if include_selector_match_data &&
+          !should_use_viewport_skeleton() {
+          child_styles.get(i)
         } else {
-          html_to_selector_element_minimal(child_elem, Some(selector_elem))
+          None
         }
-        if stylesheets.length() > 0 {
-          let child_style_for_counter = compute_element_style_indexed(
-            child_selector,
-            child_elem.style,
-            indexed_stylesheets,
-            false,
-            ctx,
-            Some(style),
-            element_css_vars,
-          )
+        let child_selector = match child_style {
+          Some(child_style) => child_style.selector
+          None =>
+            html_to_selector_element_minimal(child_elem, Some(selector_elem))
+        }
+        if child_style is Some({ cascade, .. }) && stylesheets.length() > 0 {
           let child_own_counters = compute_element_own_counters(
-            child_incoming_counters, child_selector, child_style_for_counter, stylesheets,
-            ctx, child_owner_id,
+            child_incoming_counters,
+            cascade.cascaded,
+            cascade.style,
+            child_owner_id,
           )
           prev_sibling_counters = Some(child_own_counters)
-        }
-        if include_selector_match_data {
-          prev_selector_sibling = Some(child_selector)
         }
         let child_node = element_to_node_with_styles_internal(
           child_elem,
@@ -120,24 +108,21 @@ fn build_styled_element_children(
           element_css_vars,
           child_incoming_counters,
           child_owner_id,
+          known_cascade?=child_style.map(child => child.cascade),
         )
         children.push(child_node)
       }
       @html.Node::Text(text) =>
         if !text.is_empty() {
           let normalized_text = trim_boundary_collapsible_whitespace_for_inline_context(
-            remaining_children, i, selector_elem, style, indexed_stylesheets, ctx,
-            element_css_vars,
+            child_styles, i,
           )
           if normalized_text.is_empty() {
             continue
           }
           let text_is_ws = is_whitespace_only_text(normalized_text)
           let preserve_ws = text_is_ws &&
-            should_preserve_inter_element_whitespace(
-              remaining_children, i, selector_elem, style, indexed_stylesheets, ctx,
-              element_css_vars,
-            ) &&
+            should_preserve_inter_element_whitespace(child_styles, i) &&
             !style.writing_mode.is_vertical() &&
             !style.suppresses_intrinsic_width()
           if text_is_ws && !preserve_ws {

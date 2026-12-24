@@ -103,30 +103,7 @@ fn will_have_non_inline_display(
   }
   // Check CSS stylesheets for matching rules
   if stylesheets.length() > 0 {
-    // Create selector element for CSS matching
-    let mut selector_elem = @css.Element::new(elem.tag.to_lower())
-    match elem.id {
-      Some(id) => selector_elem = selector_elem.set_id(id)
-      None => ()
-    }
-    for cls in elem.classes {
-      selector_elem = selector_elem.add_class(cls)
-    }
-    for attr in elem.attributes {
-      let (name, value) = attr
-      selector_elem = selector_elem.set_attribute(name, value)
-    }
-    let media_env = @css.MediaEnvironment::with_color_scheme(
-      ctx.viewport_width,
-      ctx.viewport_height,
-      ctx.color_scheme,
-    )
-    let cascaded = @css.cascade_element_with_media(
-      selector_elem,
-      stylesheets,
-      [],
-      Some(media_env),
-    )
+    let cascaded = cascade_element_on_its_own(elem, stylesheets, ctx)
     // Check if display property is set to non-inline value
     match cascaded.get_value("display") {
       Some(value) => {
@@ -239,29 +216,7 @@ fn has_inline_participating_display(
     None => ()
   }
   if stylesheets.length() > 0 {
-    let mut selector_elem = @css.Element::new(elem.tag.to_lower())
-    match elem.id {
-      Some(id) => selector_elem = selector_elem.set_id(id)
-      None => ()
-    }
-    for cls in elem.classes {
-      selector_elem = selector_elem.add_class(cls)
-    }
-    for attr in elem.attributes {
-      let (name, value) = attr
-      selector_elem = selector_elem.set_attribute(name, value)
-    }
-    let media_env = @css.MediaEnvironment::with_color_scheme(
-      ctx.viewport_width,
-      ctx.viewport_height,
-      ctx.color_scheme,
-    )
-    let cascaded = @css.cascade_element_with_media(
-      selector_elem,
-      stylesheets,
-      [],
-      Some(media_env),
-    )
+    let cascaded = cascade_element_on_its_own(elem, stylesheets, ctx)
     match cascaded.get_value("display") {
       Some(value) => {
         let value_lower = value.to_lower().trim()
@@ -360,18 +315,13 @@ fn trim_leading_collapsible_whitespace(text : String) -> String {
 
 ///|
 fn sibling_participates_inline_flow(
-  siblings : Array[@html.Node],
+  siblings : ChildStyles,
   sibling_index : Int32,
-  parent_selector : @css.Element,
-  parent_style : @style.Style,
-  indexed_stylesheets : Array[@css.IndexedStylesheet],
-  ctx : RenderContext,
-  css_vars : Map[String, String],
 ) -> Bool {
-  match siblings[sibling_index] {
+  match siblings.children[sibling_index] {
     @html.Node::Element(elem) => {
-      if indexed_stylesheets.length() == 0 {
-        if is_out_of_flow_positioned(elem, [], ctx) {
+      if siblings.indexed_stylesheets.length() == 0 {
+        if is_out_of_flow_positioned(elem, [], siblings.ctx) {
           return false
         }
         match get_inline_style_display(elem) {
@@ -379,27 +329,7 @@ fn sibling_participates_inline_flow(
           None => return is_inline_element(elem)
         }
       }
-      let selector_elem = html_to_selector_element_with_parent(
-        elem,
-        parent_selector,
-        sibling_index + 1,
-        siblings.length(),
-        None,
-      )
-      let computed = compute_element_style_indexed(
-        selector_elem,
-        elem.style,
-        indexed_stylesheets,
-        false,
-        ctx,
-        Some(parent_style),
-        css_vars,
-      )
-      if computed.position == @types.Absolute ||
-        computed.position == @types.Fixed {
-        return false
-      }
-      is_inline_participating_display(computed.display)
+      siblings.get(sibling_index) is Some({ participates_inline: true, .. })
     }
     @html.Node::Text(text) => !is_whitespace_only_text(text)
   }
@@ -407,14 +337,11 @@ fn sibling_participates_inline_flow(
 
 ///|
 fn trim_boundary_collapsible_whitespace_for_inline_context(
-  siblings : Array[@html.Node],
+  child_styles : ChildStyles,
   index : Int32,
-  parent_selector : @css.Element,
-  parent_style : @style.Style,
-  indexed_stylesheets : Array[@css.IndexedStylesheet],
-  ctx : RenderContext,
-  css_vars : Map[String, String],
 ) -> String {
+  let siblings = child_styles.children
+  let parent_style = child_styles.parent_style
   let text = match siblings[index] {
     @html.Node::Text(t) => t
     _ => return ""
@@ -442,26 +369,10 @@ fn trim_boundary_collapsible_whitespace_for_inline_context(
   }
   let keep_leading = index > 0 &&
     !prev_is_br &&
-    sibling_participates_inline_flow(
-      siblings,
-      index - 1,
-      parent_selector,
-      parent_style,
-      indexed_stylesheets,
-      ctx,
-      css_vars,
-    )
+    sibling_participates_inline_flow(child_styles, index - 1)
   let keep_trailing = index < siblings.length() - 1 &&
     !next_is_br &&
-    sibling_participates_inline_flow(
-      siblings,
-      index + 1,
-      parent_selector,
-      parent_style,
-      indexed_stylesheets,
-      ctx,
-      css_vars,
-    )
+    sibling_participates_inline_flow(child_styles, index + 1)
   let trimmed_leading = if keep_leading {
     text
   } else {
@@ -477,14 +388,10 @@ fn trim_boundary_collapsible_whitespace_for_inline_context(
 ///|
 /// Keep collapsed whitespace text between inline-participating element siblings.
 fn should_preserve_inter_element_whitespace(
-  siblings : Array[@html.Node],
+  child_styles : ChildStyles,
   index : Int32,
-  parent_selector : @css.Element,
-  parent_style : @style.Style,
-  indexed_stylesheets : Array[@css.IndexedStylesheet],
-  ctx : RenderContext,
-  css_vars : Map[String, String],
 ) -> Bool {
+  let siblings = child_styles.children
   if index <= 0 || index >= siblings.length() - 1 {
     return false
   }
@@ -506,24 +413,8 @@ fn should_preserve_inter_element_whitespace(
   if prev_is_br || next_is_br {
     return false
   }
-  let prev_inline = sibling_participates_inline_flow(
-    siblings,
-    index - 1,
-    parent_selector,
-    parent_style,
-    indexed_stylesheets,
-    ctx,
-    css_vars,
-  )
-  let next_inline = sibling_participates_inline_flow(
-    siblings,
-    index + 1,
-    parent_selector,
-    parent_style,
-    indexed_stylesheets,
-    ctx,
-    css_vars,
-  )
+  let prev_inline = sibling_participates_inline_flow(child_styles, index - 1)
+  let next_inline = sibling_participates_inline_flow(child_styles, index + 1)
   prev_inline && next_inline
 }
 
@@ -542,29 +433,7 @@ fn has_display_contents(
     None => ()
   }
   if stylesheets.length() > 0 {
-    let mut selector_elem = @css.Element::new(elem.tag.to_lower())
-    match elem.id {
-      Some(id) => selector_elem = selector_elem.set_id(id)
-      None => ()
-    }
-    for cls in elem.classes {
-      selector_elem = selector_elem.add_class(cls)
-    }
-    for attr in elem.attributes {
-      let (name, value) = attr
-      selector_elem = selector_elem.set_attribute(name, value)
-    }
-    let media_env = @css.MediaEnvironment::with_color_scheme(
-      ctx.viewport_width,
-      ctx.viewport_height,
-      ctx.color_scheme,
-    )
-    let cascaded = @css.cascade_element_with_media(
-      selector_elem,
-      stylesheets,
-      [],
-      Some(media_env),
-    )
+    let cascaded = cascade_element_on_its_own(elem, stylesheets, ctx)
     match cascaded.get_value("display") {
       Some(value) => if value.to_lower().trim() == "contents" { return true }
       None => ()
@@ -692,29 +561,7 @@ fn should_preserve_inline_element(
 
   // Check stylesheet rules
   if stylesheets.length() > 0 {
-    let mut selector_elem = @css.Element::new(elem.tag.to_lower())
-    match elem.id {
-      Some(id) => selector_elem = selector_elem.set_id(id)
-      None => ()
-    }
-    for cls in elem.classes {
-      selector_elem = selector_elem.add_class(cls)
-    }
-    for attr in elem.attributes {
-      let (name, value) = attr
-      selector_elem = selector_elem.set_attribute(name, value)
-    }
-    let media_env = @css.MediaEnvironment::with_color_scheme(
-      ctx.viewport_width,
-      ctx.viewport_height,
-      ctx.color_scheme,
-    )
-    let cascaded = @css.cascade_element_with_media(
-      selector_elem,
-      stylesheets,
-      [],
-      Some(media_env),
-    )
+    let cascaded = cascade_element_on_its_own(elem, stylesheets, ctx)
     match cascaded.get_value("position") {
       Some(value) => if value.to_lower().trim() != "static" { return true }
       None => ()
@@ -1031,29 +878,7 @@ fn is_out_of_flow_positioned(
   if stylesheets.length() == 0 {
     return false
   }
-  let mut selector_elem = @css.Element::new(elem.tag.to_lower())
-  match elem.id {
-    Some(id) => selector_elem = selector_elem.set_id(id)
-    None => ()
-  }
-  for cls in elem.classes {
-    selector_elem = selector_elem.add_class(cls)
-  }
-  for attr in elem.attributes {
-    let (name, value) = attr
-    selector_elem = selector_elem.set_attribute(name, value)
-  }
-  let media_env = @css.MediaEnvironment::with_color_scheme(
-    ctx.viewport_width,
-    ctx.viewport_height,
-    ctx.color_scheme,
-  )
-  let cascaded = @css.cascade_element_with_media(
-    selector_elem,
-    stylesheets,
-    [],
-    Some(media_env),
-  )
+  let cascaded = cascade_element_on_its_own(elem, stylesheets, ctx)
   match cascaded.get_value("position") {
     Some(value) => {
       let positioned = value.to_lower().trim()
