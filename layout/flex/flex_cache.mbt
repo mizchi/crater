@@ -36,6 +36,75 @@ fn IntrinsicCache::new() -> IntrinsicCache {
 let global_intrinsic_cache : Ref[Map[Int32, Double]] = { val: {}, }
 
 ///|
+/// The size of a node on one axis for a given size on the other one.
+priv struct ConstrainedIntrinsicSize {
+  node : @node.Node
+  is_row : Bool
+  available_cross : Double
+  size : Double
+}
+
+///|
+/// Constrained intrinsic sizes, by node uid.
+///
+/// A flex container asks for the height of an item at a given width, and the
+/// answer walks the whole subtree. Every container below asks again, so without
+/// a memo a node is measured once per ancestor. A node is measured with very few
+/// different inputs, so each uid has a short list to search. Entries compare the
+/// node itself: a node never changes, so an entry cannot describe old content.
+priv struct ConstrainedIntrinsicCache {
+  mut data : Map[Int32, Array[ConstrainedIntrinsicSize]]
+}
+
+///|
+let constrained_intrinsic_cache : ConstrainedIntrinsicCache = { data: Map([]), }
+
+///|
+fn ConstrainedIntrinsicCache::get(
+  self : ConstrainedIntrinsicCache,
+  node : @node.Node,
+  is_row : Bool,
+  available_cross : Double,
+) -> Double? {
+  guard self.data.get(node.uid) is Some(entries) else { return None }
+  for entry in entries {
+    if physical_equal(entry.node, node) &&
+      entry.is_row == is_row &&
+      entry.available_cross == available_cross {
+      return Some(entry.size)
+    }
+  }
+  None
+}
+
+///|
+fn ConstrainedIntrinsicCache::set(
+  self : ConstrainedIntrinsicCache,
+  node : @node.Node,
+  is_row : Bool,
+  available_cross : Double,
+  size : Double,
+) -> Unit {
+  let entry : ConstrainedIntrinsicSize = {
+    node,
+    is_row,
+    available_cross,
+    size,
+  }
+  match self.data.get(node.uid) {
+    Some(entries) => entries.push(entry)
+    None => self.data[node.uid] = [entry]
+  }
+}
+
+///|
+/// Drop the constrained intrinsic sizes, so that they do not pile up across
+/// layouts.
+pub fn clear_constrained_intrinsic_cache() -> Unit {
+  constrained_intrinsic_cache.data = Map([])
+}
+
+///|
 /// Clear intrinsic cache entries for a specific node.
 /// Call this when a node is marked dirty.
 pub fn clear_intrinsic_cache_for_node(uid : Int32) -> Unit {
@@ -60,6 +129,7 @@ pub fn clear_intrinsic_cache_for_subtree(node : @node.Node) -> Unit {
 /// Call this for a full re-layout.
 pub fn reset_intrinsic_cache() -> Unit {
   global_intrinsic_cache.val = {}
+  clear_constrained_intrinsic_cache()
 }
 
 ///|
@@ -122,4 +192,30 @@ fn IntrinsicCache::set(
   // Update both session and global cache
   self.data.set(key, value)
   global_intrinsic_cache.val.set(key, value)
+}
+
+///|
+/// The layout of a flex item's contents and the inputs it was computed from.
+priv struct NestedLayoutEntry {
+  node : @node.Node
+  ctx : @layout_types.LayoutContext
+  percent_base_width : Double
+  result : @layout_types.Layout
+}
+
+///|
+/// Latest `compute_nested` result per node uid: the counterpart for flex items of
+/// the block-flow cache in `layout/block`.
+///
+/// It lets a full layout of a tree that an incremental layout has just drawn,
+/// such as the one for the accessibility tree, reuse those results. Entries
+/// compare the node itself: a node never changes, so an entry cannot describe old
+/// content. The cache is populated only while an incremental layout is active;
+/// other layouts have no later pass to save the results for.
+let nested_layout_cache : Ref[Map[Int32, NestedLayoutEntry]] = { val: Map([]), }
+
+///|
+/// Drop the nested layouts of flex items (memory hygiene / test isolation).
+pub fn clear_nested_layout_cache() -> Unit {
+  nested_layout_cache.val = Map([])
 }

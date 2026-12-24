@@ -91,6 +91,13 @@ pub fn setup() -> Unit {
 }
 
 ///|
+/// Release the layouts kept from the last incremental layout. Call this when
+/// another page replaces the one that was laid out.
+pub fn clear_reusable_layouts() -> Unit {
+  @dispatch.clear_reusable_layouts()
+}
+
+///|
 /// Reset all intrinsic size caches.
 pub fn reset_intrinsic_cache() -> Unit {
   @dispatch.reset_intrinsic_cache()
@@ -180,8 +187,13 @@ pub fn compute_layout_in_context(
   // (this function delegates to @dispatch.compute_layout and is not re-entered
   // recursively, so a single clear bounds the caches to one render). Node uids
   // are stable across re-renders, so entries kept from an earlier render would
-  // describe the same element with its old content.
-  @dispatch.reset_intrinsic_cache()
+  // describe the same element with its old content. Only a repeated layout of the
+  // very same tree keeps them.
+  @dispatch.reset_intrinsic_cache_for(
+    node,
+    ctx.viewport_width,
+    ctx.viewport_height,
+  )
   @dispatch.compute_layout(node, ctx)
 }
 

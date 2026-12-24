@@ -319,16 +319,18 @@ fn compute_intrinsic_main_size(
   cache : IntrinsicCache,
   dispatch : @node.DispatchFn,
 ) -> Double {
-  // Only cache unconstrained sizes; constrained sizes depend on available_cross
-  let use_cache = match available_cross {
-    Some(_) => false
-    None => true
-  }
-  if use_cache {
-    match cache.get(node.uid, is_row) {
-      Some(cached) => return cached
-      None => ()
-    }
+  // Constrained sizes depend on available_cross and have their own memo.
+  match available_cross {
+    None =>
+      match cache.get(node.uid, is_row) {
+        Some(cached) => return cached
+        None => ()
+      }
+    Some(cross) =>
+      match constrained_intrinsic_cache.get(node, is_row, cross) {
+        Some(cached) => return cached
+        None => ()
+      }
   }
   let style = node.style
   let children = node.children
@@ -814,8 +816,10 @@ fn compute_intrinsic_main_size(
   }
 
   // Cache the result for future lookups
-  if use_cache {
-    cache.set(node.uid, is_row, constrained_result)
+  match available_cross {
+    None => cache.set(node.uid, is_row, constrained_result)
+    Some(cross) =>
+      constrained_intrinsic_cache.set(node, is_row, cross, constrained_result)
   }
   constrained_result
 }

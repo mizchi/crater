@@ -106,3 +106,36 @@ test "nested boxes sized by their content are measured once per constraint" {
     ),
   )
 }
+
+///|
+test "nested blocks in a flex column are not measured again at every level" {
+  // Each level asks for the height of its content at a known width.
+  let calls = fn(depth : Int32) {
+    let calls = Ref(0)
+    let block = { ..@style.Style::default(), display: @types.Block, }
+    let column = {
+      ..@style.Style::default(),
+      display: @types.Flex,
+      flex_direction: @types.Column,
+    }
+    let root = @node.Node::new("root", column, [
+      nested_boxes(depth, block, calls),
+    ])
+    let layout = @crater-layout.compute_layout_in_context(root, {
+      available_width: 900.0,
+      available_height: None,
+      sizing_mode: @layout_types.Definite,
+      viewport_width: 900.0,
+      viewport_height: 300.0,
+      stretch_width: false,
+      stretch_height: false,
+    })
+    (layout.height, calls.val)
+  }
+  debug_inspect(
+    (calls(2), calls(4), calls(8), calls(16)),
+    content=(
+      #|((10, 7), (10, 7), (10, 7), (10, 7))
+    ),
+  )
+}

@@ -61,7 +61,7 @@ pub struct LayoutCache {
 pub struct LayoutNode {
   id : String
   uid : Int32
-  style : @style.Style
+  mut style : @style.Style
   children : Array[LayoutNode]
   mut measure : @layout_types.MeasureFunc?
   text : String?
@@ -82,6 +82,10 @@ pub struct LayoutNode {
   mut intrinsic_state : IntrinsicState?
   // Callback for propagating dirty to parent chain (set by LayoutTree)
   mut on_dirty : ((Int32) -> Unit)?
+  // The immutable node with the same content, until a change (see `to_node`)
+  priv mut source : @node.Node?
+  // Whether an immutable node uses the same `style` object
+  priv mut style_shared : Bool
 }
 
 ///|
@@ -108,6 +112,8 @@ pub fn LayoutNode::new(
     has_new_layout: false,
     intrinsic_state: None,
     on_dirty: None,
+    source: None,
+    style_shared: false,
   }
 }
 
@@ -131,6 +137,8 @@ pub fn LayoutNode::leaf(id : String, style : @style.Style) -> LayoutNode {
     has_new_layout: false,
     intrinsic_state: None,
     on_dirty: None,
+    source: None,
+    style_shared: false,
   }
 }
 
@@ -158,13 +166,31 @@ pub fn LayoutNode::with_measure(
     has_new_layout: false,
     intrinsic_state: None,
     on_dirty: None,
+    source: None,
+    style_shared: false,
   }
+}
+
+///|
+/// The style, for changing it in place.
+///
+/// The immutable nodes that this one was made from or converted to use the same
+/// style. Layouts remember results by immutable node, so that style must not
+/// change: the first change after that gives this node a copy.
+fn LayoutNode::own_style(self : LayoutNode) -> @style.Style {
+  if self.style_shared {
+    self.style = { ..self.style, display: self.style.display, }
+    self.style_shared = false
+  }
+  self.source = None
+  self.style
 }
 
 ///|
 /// Mark this node as dirty and invalidate cache
 /// Also propagates children_dirty to parent chain via callback
 pub fn LayoutNode::mark_dirty(self : LayoutNode) -> Unit {
+  self.source = None
   if self.dirty {
     return // Already dirty
   }
@@ -204,9 +230,16 @@ pub fn LayoutNode::needs_layout(self : LayoutNode) -> Bool {
 ///|
 /// Convert LayoutNode to immutable Node (for existing layout functions)
 /// Preserves uid for cache lookup
+///
+/// A subtree that has not changed since it was made from a node, or since the last
+/// conversion, converts to that very node, so that layouts of the same tree can
+/// recognize each other's nodes.
 pub fn LayoutNode::to_node(self : LayoutNode) -> @node.Node {
   let children = self.children.map(fn(child) { child.to_node() })
-  @node.Node::with_uid_and_measure(
+  if self.source is Some(source) && self.has_content_of(source, children) {
+    return source
+  }
+  let node = @node.Node::with_uid_and_measure(
     self.id,
     self.uid,
     self.style,
@@ -214,6 +247,36 @@ pub fn LayoutNode::to_node(self : LayoutNode) -> @node.Node {
     self.measure,
     self.text,
   )
+  self.source = Some(node)
+  self.style_shared = true
+  node
+}
+
+///|
+/// Whether converting this node with these children would only copy `source`.
+/// The id and text never change, and a node whose style does has no source.
+fn LayoutNode::has_content_of(
+  self : LayoutNode,
+  source : @node.Node,
+  children : Array[@node.Node],
+) -> Bool {
+  guard self.uid == source.uid && children.length() == source.children.length() else {
+    return false
+  }
+  let same_measure = match (self.measure, source.measure) {
+    (Some(a), Some(b)) => physical_equal(a, b)
+    (None, None) => true
+    _ => false
+  }
+  if !same_measure {
+    return false
+  }
+  for i, child in children {
+    if !physical_equal(child, source.children[i]) {
+      return false
+    }
+  }
+  true
 }
 
 ///|
@@ -238,6 +301,8 @@ pub fn LayoutNode::from_node(node : @node.Node) -> LayoutNode {
     has_new_layout: false,
     intrinsic_state: None,
     on_dirty: None,
+    source: Some(node),
+    style_shared: true,
   }
 }
 

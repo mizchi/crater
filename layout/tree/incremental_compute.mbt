@@ -491,7 +491,13 @@ pub fn compute_tree_incremental(
     viewport_width=tree.viewport_width,
     viewport_height=tree.viewport_height,
   )
+  let misses_before = stats.cache_misses
   let result = compute_node(tree.root, constraint, stats)
+  // Unless the root came from its cache, the intrinsic sizes now describe the
+  // node it was converted to.
+  if stats.cache_misses > misses_before && tree.root.source is Some(root) {
+    @dispatch.note_sized_tree(root, tree.viewport_width, tree.viewport_height)
+  }
 
   // 5. Restore original dispatcher and clean up
   match original_dispatcher {

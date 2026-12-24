@@ -37,6 +37,7 @@ pub(all) struct Layout {
 }
 pub fn Layout::to_bounding_rect(Self) -> @values.BoundingRect
 
+#derive(Eq)
 pub(all) struct LayoutContext {
   available_width : Double
   available_height : Double?
@@ -46,6 +47,8 @@ pub(all) struct LayoutContext {
   stretch_width : Bool
   stretch_height : Bool
 }
+pub fn LayoutContext::equal(Self, Self) -> Bool
+pub fn LayoutContext::not_equal(Self, Self) -> Bool
 
 pub(all) struct LayoutResult {
   layout : Layout

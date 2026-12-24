@@ -7452,8 +7452,49 @@ fn compute_internal(
 }
 
 ///|
-/// Compute nested children for a flex item
+/// Compute nested children for a flex item, reusing the layout an earlier pass
+/// computed for the same node and constraint (see `nested_layout_cache`).
 fn compute_nested(
+  node : @node.Node,
+  ctx : @layout_types.LayoutContext,
+  warnings : Array[@layout_types.LayoutWarning],
+  cache : IntrinsicCache,
+  dispatch : @node.DispatchFn,
+  percent_base_width~ : Double = 0.0,
+) -> @layout_types.Layout {
+  match nested_layout_cache.val.get(node.uid) {
+    Some(entry) =>
+      if physical_equal(entry.node, node) &&
+        entry.ctx == ctx &&
+        entry.percent_base_width == percent_base_width {
+        return entry.result
+      }
+    None => ()
+  }
+  let warnings_before = warnings.length()
+  let result = compute_nested_uncached(
+    node,
+    ctx,
+    warnings,
+    cache,
+    dispatch,
+    percent_base_width~,
+  )
+  // A cached result cannot report its warnings again, so one that has any is
+  // computed every time.
+  if @node.node_incremental_active() && warnings.length() == warnings_before {
+    nested_layout_cache.val[node.uid] = {
+      node,
+      ctx,
+      percent_base_width,
+      result,
+    }
+  }
+  result
+}
+
+///|
+fn compute_nested_uncached(
   node : @node.Node,
   ctx : @layout_types.LayoutContext,
   _warnings : Array[@layout_types.LayoutWarning],

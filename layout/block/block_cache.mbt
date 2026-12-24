@@ -51,16 +51,21 @@ pub fn clear_block_intrinsic_caches() -> Unit {
 /// same constraint is exact — the parent's stacking / shift passes treat a
 /// cached result identically to a freshly computed one.
 ///
-/// Correctness gates (both required before reuse): the child is reported clean
-/// by the incremental driver (`@node.node_is_clean(uid)` — its subtree did not
-/// change) AND the cached constraint key matches the current child constraint.
+/// Correctness gates (both required before reuse): the child is known to have the
+/// content the entry was computed from, AND the constraint is the same. The first
+/// holds when the incremental driver reports the child clean
+/// (`@node.node_is_clean(uid)` — its subtree did not change; `uid`s are stabilized
+/// across rebuilds by the reconcile registry, so an entry keeps tracking the same
+/// element), or when it is the very node of the entry, because a node never
+/// changes. The latter also serves a full layout of a tree that an incremental
+/// layout has just drawn, such as the one for the accessibility tree.
+///
 /// The cache is populated only while an incremental layout is active
-/// (`@node.node_incremental_active()`), so the static / full-layout path never
-/// reads or writes it and is byte-for-byte unchanged. `uid`s are stabilized
-/// across rebuilds by the reconcile registry, so an entry keeps tracking the
-/// same element.
+/// (`@node.node_incremental_active()`): other layouts have no later pass to save
+/// the results for.
 priv struct BlockFlowCacheEntry {
-  key : String
+  child : @node.Node
+  ctx : @layout_types.LayoutContext
   result : LayoutWithCollapse
 }
 
@@ -91,32 +96,6 @@ pub fn clear_block_flow_cache() -> Unit {
 }
 
 ///|
-/// Build the constraint key for the block-flow cache from a child layout
-/// context. Includes every field that can change the child's computed layout.
-fn block_flow_cache_key(ctx : @layout_types.LayoutContext) -> String {
-  let ah = match ctx.available_height {
-    Some(h) => h.to_string()
-    None => "_"
-  }
-  let sizing = match ctx.sizing_mode {
-    @layout_types.Definite => "d"
-    @layout_types.MaxContent => "max"
-  }
-  ctx.available_width.to_string() +
-  "|" +
-  ah +
-  "|" +
-  sizing +
-  "|" +
-  ctx.viewport_width.to_string() +
-  "|" +
-  ctx.viewport_height.to_string() +
-  "|" +
-  (if ctx.stretch_width { "1" } else { "0" }) +
-  (if ctx.stretch_height { "1" } else { "0" })
-}
-
-///|
 /// Compute an in-flow block child's layout, reusing the cached
 /// `compute_with_collapse` result when the child's subtree is unchanged
 /// (see `block_flow_cache`). On a miss it computes and (while incremental is
@@ -127,31 +106,16 @@ fn compute_block_child_memoized(
   warnings : Array[@layout_types.LayoutWarning],
   dispatch : @node.DispatchFn,
 ) -> LayoutWithCollapse {
-  // `node_is_clean` only answers true while an incremental reflow has a clean
-  // predicate installed, which is also the one condition under which this
-  // cache is written, so outside such a reflow the key has no reader at all.
-  // Building it up front spent five `Double::to_string()` calls and six string
-  // concatenations per block child of every static render, then threw the
-  // result away.
-  let key : String? = if @node.node_incremental_active() {
-    Some(block_flow_cache_key(ctx))
-  } else {
-    None
-  }
-  match key {
-    Some(key) =>
-      if @node.node_is_clean(child.uid) {
-        match block_flow_cache.val.get(child.uid) {
-          Some(entry) =>
-            if entry.key == key {
-              block_flow_cache_hits.val = block_flow_cache_hits.val + 1
-              return entry.result
-            }
-          None => ()
-        }
+  match block_flow_cache.val.get(child.uid) {
+    Some(entry) =>
+      if (physical_equal(entry.child, child) || @node.node_is_clean(child.uid)) &&
+        entry.ctx == ctx {
+        block_flow_cache_hits.val = block_flow_cache_hits.val + 1
+        return entry.result
       }
     None => ()
   }
+  let warnings_before = warnings.length()
   let raw = compute_with_collapse(child, ctx, warnings, dispatch)
   let snapped = apply_initial_scroll_snap(child, raw.layout)
   // `apply_initial_scroll_snap` hands its input straight back for any child
@@ -163,9 +127,10 @@ fn compute_block_child_memoized(
   } else {
     { ..raw, layout: snapped, }
   }
-  match key {
-    Some(key) => block_flow_cache.val.set(child.uid, { key, result, })
-    None => ()
+  // A cached result cannot report its warnings again, so one that has any is
+  // computed every time.
+  if @node.node_incremental_active() && warnings.length() == warnings_before {
+    block_flow_cache.val[child.uid] = { child, ctx, result, }
   }
   result
 }

@@ -36,6 +36,7 @@ pub extend SizingMode with Eq::{not_equal, equal}
 
 ///|
 /// Context for layout computation
+#derive(Eq)
 pub(all) struct LayoutContext {
   available_width : Double
   available_height : Double?
@@ -45,6 +46,9 @@ pub(all) struct LayoutContext {
   stretch_width : Bool
   stretch_height : Bool
 }
+
+///|
+pub extend LayoutContext with Eq::{not_equal, equal}
 
 ///|
 /// Warnings emitted during layout computation

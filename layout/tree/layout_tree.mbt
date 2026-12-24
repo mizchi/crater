@@ -352,7 +352,7 @@ pub fn LayoutTree::resolve_resource(
         node.measure = Some(create_fixed_measure(width, height))
         // Only set aspect-ratio if not already specified by CSS
         match node.style.aspect_ratio {
-          None => node.style.aspect_ratio = aspect
+          None => node.own_style().aspect_ratio = aspect
           Some(_) => () // CSS takes precedence
         }
         node.mark_dirty()

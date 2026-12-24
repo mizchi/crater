@@ -188,21 +188,77 @@ pub fn clear_intrinsic_cache_for_node(uid : Int32) -> Unit {
 }
 
 ///|
+/// The tree that the intrinsic size caches describe, with the viewport it was
+/// laid out in.
+priv struct SizedTree {
+  root : @node.Node
+  viewport_width : Double
+  viewport_height : Double
+}
+
+///|
+let sized_tree : Ref[SizedTree?] = { val: None, }
+
+///|
+/// Prepare the intrinsic size caches for a full layout of `root`.
+///
+/// Entries of another tree may use the same node uids for other content, so they
+/// are dropped. If the last layout was of this very tree, they still hold: nodes
+/// never change. A page is laid out twice in a row to draw it and to build its
+/// accessibility tree, and the second layout then does not measure it again.
+pub fn reset_intrinsic_cache_for(
+  root : @node.Node,
+  viewport_width : Double,
+  viewport_height : Double,
+) -> Unit {
+  if sized_tree.val is Some(tree) &&
+    physical_equal(tree.root, root) &&
+    tree.viewport_width == viewport_width &&
+    tree.viewport_height == viewport_height {
+    return
+  }
+  reset_intrinsic_cache()
+  note_sized_tree(root, viewport_width, viewport_height)
+}
+
+///|
+/// Record that the intrinsic size caches are about to be filled by a layout of
+/// `root`, for a caller that has dropped the entries that no longer hold.
+pub fn note_sized_tree(
+  root : @node.Node,
+  viewport_width : Double,
+  viewport_height : Double,
+) -> Unit {
+  sized_tree.val = Some({ root, viewport_width, viewport_height, })
+}
+
+///|
 /// Reset all intrinsic size caches.
 /// Call this for a full re-layout.
 pub fn reset_intrinsic_cache() -> Unit {
+  sized_tree.val = None
   @flex.reset_intrinsic_cache()
   @block.clear_block_intrinsic_caches()
   @grid.clear_grid_layout_memo()
 }
 
 ///|
-/// Reset the block intrinsic-width memoization, whose keys combine a node uid
-/// with its constraint and so cannot be dropped for a single node, and the memo
-/// of nested grid layouts.
+/// Reset the memos whose keys combine a node uid with its constraint and so
+/// cannot be dropped for a single node: block intrinsic widths, constrained flex
+/// intrinsic sizes and nested grid layouts.
 pub fn clear_block_intrinsic_caches() -> Unit {
   @block.clear_block_intrinsic_caches()
+  @flex.clear_constrained_intrinsic_cache()
   @grid.clear_grid_layout_memo()
+}
+
+///|
+/// Drop the layouts kept from the last incremental layout for reuse by later
+/// ones. They are never wrong to keep; this releases the nodes of a page that is
+/// no longer shown.
+pub fn clear_reusable_layouts() -> Unit {
+  @block.clear_block_flow_cache()
+  @flex.clear_nested_layout_cache()
 }
 
 ///|
