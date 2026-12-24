@@ -882,15 +882,41 @@ pub fn parse_document(html : String) -> Document {
 }
 
 ///|
+/// Whether `text` contains `needle` in any ASCII case. `needle` has to be in lower
+/// case. Unlike `text.to_lower().contains(needle)`, this copies nothing, which
+/// matters for the source of a whole page.
+pub fn contains_ignore_ascii_case(text : String, needle : String) -> Bool {
+  let last_start = text.length() - needle.length()
+  for start in 0..<=last_start {
+    let mut i = 0
+    while i < needle.length() && ascii_lower_unit(text[start + i]) == needle[i] {
+      i = i + 1
+    }
+    if i == needle.length() {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn ascii_lower_unit(unit : UInt16) -> UInt16 {
+  if unit is ('A'..<='Z') {
+    unit + 32
+  } else {
+    unit
+  }
+}
+
+///|
 /// Remove noscript content for resource extraction in scripting-enabled mode.
 ///
-/// Lowercase once and use the native (allocation-free) substring search to skip
-/// the rebuild entirely for documents without a `<noscript>` element (the common
-/// case). The manual char-by-char `find_substring` scan this replaces allocated
-/// per character on the wasm backend and dominated parse allocation.
+/// Documents without a `<noscript>` element (the common case) are returned as they
+/// are, before anything is allocated. The others are lowercased once, to use the
+/// native substring search.
 fn strip_noscript_blocks(html : String) -> String {
+  guard contains_ignore_ascii_case(html, "<noscript") else { return html }
   let lower = html.to_lower()
-  guard lower.contains("<noscript") else { return html }
   let mut pos = 0
   let buf = StringBuilder()
   while pos < html.length() {

@@ -168,13 +168,13 @@ fn build_viewport_skeleton_node(
 ) -> @node.Node {
   viewport_skeleton_count.val += 1
   let skeleton_style = match parent_style {
-    Some(ps) => {
-      let s = @style.Style::default()
-      s.font_size = ps.font_size
-      s.line_height = ps.line_height
-      s.color = ps.color
-      s
-    }
+    Some(ps) =>
+      {
+        ..default_style_template,
+        font_size: ps.font_size,
+        line_height: ps.line_height,
+        color: ps.color,
+      }
     None => @style.Style::default()
   }
   let allow_size_hints = skeleton_parent_allows_explicit_size_hints(

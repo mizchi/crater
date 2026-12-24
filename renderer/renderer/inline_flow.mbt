@@ -295,24 +295,31 @@ fn is_collapsible_whitespace_char(c : Char) -> Bool {
 }
 
 ///|
+/// Whether a UTF-16 code unit is collapsible whitespace. All of it is ASCII, so
+/// code units can be tested without decoding the text.
+fn is_collapsible_whitespace_unit(unit : UInt16) -> Bool {
+  unit == ' ' ||
+  unit == '\t' ||
+  unit == '\n' ||
+  unit == '\r' ||
+  unit == '\u000C'
+}
+
+///|
 fn trim_collapsible_whitespace_edges(text : String) -> String {
-  let chars : Array[Char] = []
-  for c in text.iter() {
-    chars.push(c)
-  }
   let mut start = 0
-  while start < chars.length() && is_collapsible_whitespace_char(chars[start]) {
+  while start < text.length() && is_collapsible_whitespace_unit(text[start]) {
     start = start + 1
   }
-  let mut end = chars.length()
-  while end > start && is_collapsible_whitespace_char(chars[end - 1]) {
+  let mut end = text.length()
+  while end > start && is_collapsible_whitespace_unit(text[end - 1]) {
     end = end - 1
   }
-  let buf = StringBuilder()
-  for i = start; i < end; i = i + 1 {
-    buf.write_char(chars[i])
+  if start == 0 && end == text.length() {
+    text
+  } else {
+    text.unsafe_substring(start~, end~)
   }
-  buf.to_string()
 }
 
 ///|
@@ -327,40 +334,28 @@ fn has_line_break_char(text : String) -> Bool {
 
 ///|
 fn trim_trailing_collapsible_whitespace(text : String) -> String {
-  let chars : Array[Char] = []
-  for c in text.iter() {
-    chars.push(c)
+  let mut end = text.length()
+  while end > 0 && is_collapsible_whitespace_unit(text[end - 1]) {
+    end = end - 1
   }
-  while !chars.is_empty() {
-    let last = chars[chars.length() - 1]
-    if is_collapsible_whitespace_char(last) {
-      let _ = chars.pop()
-    } else {
-      break
-    }
+  if end == text.length() {
+    text
+  } else {
+    text.unsafe_substring(start=0, end~)
   }
-  let buf = StringBuilder()
-  for c in chars {
-    buf.write_char(c)
-  }
-  buf.to_string()
 }
 
 ///|
 fn trim_leading_collapsible_whitespace(text : String) -> String {
-  let chars : Array[Char] = []
-  for c in text.iter() {
-    chars.push(c)
-  }
   let mut start = 0
-  while start < chars.length() && is_collapsible_whitespace_char(chars[start]) {
+  while start < text.length() && is_collapsible_whitespace_unit(text[start]) {
     start = start + 1
   }
-  let buf = StringBuilder()
-  for i = start; i < chars.length(); i = i + 1 {
-    buf.write_char(chars[i])
+  if start == 0 {
+    text
+  } else {
+    text.unsafe_substring(start~, end=text.length())
   }
-  buf.to_string()
 }
 
 ///|

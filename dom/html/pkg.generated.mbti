@@ -4,6 +4,8 @@ package "mizchi/crater-dom/html"
 // Values
 pub fn assign_synthetic_ids(Document) -> Document
 
+pub fn contains_ignore_ascii_case(String, String) -> Bool
+
 pub fn extract_stylesheet_links(String) -> Array[String]
 
 pub fn flatten_css_cascade_layers(String) -> String
