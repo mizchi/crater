@@ -10,6 +10,7 @@ let protocol : @cdp.CdpProtocol = @cdp.CdpProtocol::new()
 ///|
 /// Process incoming CDP message (JSON string)
 /// Returns JSON response string
+#export_name("processCdpMessage")
 pub fn processCdpMessage(message : String) -> String {
   match protocol.process_message(message) {
     Ok(_) => {
@@ -34,6 +35,7 @@ pub fn processCdpMessage(message : String) -> String {
 ///|
 /// Get next pending message (event or additional response)
 /// Returns empty string if no pending messages
+#export_name("getNextCdpMessage")
 pub fn getNextCdpMessage() -> String {
   if pending_messages.length() > 0 {
     let msg = pending_messages.remove(0)
@@ -45,12 +47,14 @@ pub fn getNextCdpMessage() -> String {
 
 ///|
 /// Check if there are pending messages
+#export_name("hasPendingCdpMessages")
 pub fn hasPendingCdpMessages() -> Int32 {
   pending_messages.length()
 }
 
 ///|
 /// Reset protocol state (for new connection)
+#export_name("resetCdpProtocol")
 pub fn resetCdpProtocol() -> Unit {
   // Create new protocol instance
   // Note: In MoonBit we can't reassign a let binding,
@@ -60,6 +64,7 @@ pub fn resetCdpProtocol() -> Unit {
 
 ///|
 /// Load HTML content into active context
+#export_name("loadHtmlContent")
 pub fn loadHtmlContent(html : String) -> String {
   match protocol.target.get_active_context() {
     Some(ctx) => {
@@ -82,6 +87,7 @@ pub fn loadHtmlContent(html : String) -> String {
 
 ///|
 /// Get protocol info
+#export_name("getCdpProtocolInfo")
 pub fn getCdpProtocolInfo() -> String {
   "{\"product\":\"Crater/1.0\",\"protocolVersion\":\"1.3\"}"
 }
@@ -113,6 +119,7 @@ fn escape_json(s : String) -> String {
 ///|
 /// Create a network request and return request ID
 /// Returns request ID as integer for tracking
+#export_name("createNetworkRequest")
 pub fn createNetworkRequest(
   url : String,
   resource_type : String,
@@ -134,6 +141,7 @@ pub fn createNetworkRequest(
 
 ///|
 /// Create a network request with explicit loader ID
+#export_name("createNetworkRequestWithLoader")
 pub fn createNetworkRequestWithLoader(
   url : String,
   resource_type : String,
@@ -158,6 +166,7 @@ pub fn createNetworkRequestWithLoader(
 
 ///|
 /// Notify that a response was received
+#export_name("notifyResponseReceived")
 pub fn notifyResponseReceived(
   request_id : Int32,
   url : String,
@@ -172,6 +181,7 @@ pub fn notifyResponseReceived(
 
 ///|
 /// Notify that a response was received with explicit loader ID
+#export_name("notifyResponseReceivedWithLoader")
 pub fn notifyResponseReceivedWithLoader(
   request_id : Int32,
   url : String,
@@ -189,6 +199,7 @@ pub fn notifyResponseReceivedWithLoader(
 
 ///|
 /// Notify that loading finished
+#export_name("notifyLoadingFinished")
 pub fn notifyLoadingFinished(
   request_id : Int32,
   encoded_data_length : Int32,
@@ -199,6 +210,7 @@ pub fn notifyLoadingFinished(
 
 ///|
 /// Notify that loading failed
+#export_name("notifyLoadingFailed")
 pub fn notifyLoadingFailed(request_id : Int32, error : String) -> Unit {
   let req_id = @scheduler.RequestId(request_id)
   protocol.notify_loading_failed(req_id, error)
@@ -206,6 +218,7 @@ pub fn notifyLoadingFailed(request_id : Int32, error : String) -> Unit {
 
 ///|
 /// Flush pending network events to outbox and pending_messages
+#export_name("flushNetworkEvents")
 pub fn flushNetworkEvents(session_id : String) -> Unit {
   let sid = if session_id.length() == 0 { None } else { Some(session_id) }
   protocol.flush_network_events(sid)

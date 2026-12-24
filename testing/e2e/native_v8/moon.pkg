@@ -10,6 +10,8 @@ warnings = "-text_segment_excceed-unused_package"
 
 supported_targets = "+native"
 
+pkgtype(kind: "library")
+
 options(
   link: { "native": { "cc-link-flags": "${build.MIZCHI_V8_CC_LINK_FLAGS}" } },
 )

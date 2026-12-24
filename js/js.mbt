@@ -4,6 +4,7 @@
 
 ///|
 /// Render HTML to layout tree (text representation)
+#export_name("renderHtml")
 pub fn renderHtml(html : String, width : Int32, height : Int32) -> String {
   let ctx : @renderer.RenderContext = {
     viewport_width: width.to_double(),
@@ -45,6 +46,7 @@ fn format_layout(
 
 ///|
 /// Render HTML to JSON layout tree
+#export_name("renderHtmlToJson")
 pub fn renderHtmlToJson(html : String, width : Int32, height : Int32) -> String {
   let ctx : @renderer.RenderContext = {
     viewport_width: width.to_double(),
@@ -58,6 +60,7 @@ pub fn renderHtmlToJson(html : String, width : Int32, height : Int32) -> String 
 
 ///|
 /// Render HTML to paint node tree (JSON format with colors)
+#export_name("renderHtmlToPaintTree")
 pub fn renderHtmlToPaintTree(
   html : String,
   width : Int32,
@@ -157,6 +160,7 @@ fn escape_json_string(s : String) -> String {
 
 ///|
 /// Render HTML to Sixel graphics string
+#export_name("renderHtmlToSixel")
 pub fn renderHtmlToSixel(
   html : String,
   width : Int32,
@@ -167,6 +171,7 @@ pub fn renderHtmlToSixel(
 
 ///|
 /// Render HTML to Sixel with actual CSS colors
+#export_name("renderHtmlToSixelWithStyles")
 pub fn renderHtmlToSixelWithStyles(
   html : String,
   width : Int32,
@@ -190,6 +195,7 @@ let global_stats : Ref[@tree.CacheStats?] = { val: None, }
 ///|
 /// Create a new layout tree from HTML
 /// Returns tree ID (always 0 for now, single tree)
+#export_name("createTree")
 pub fn createTree(html : String, width : Int32, height : Int32) -> Int32 {
   let doc = @html.parse_document(html)
   let tree = @layout_html_tree.layout_tree_from_html_document(
@@ -205,6 +211,7 @@ pub fn createTree(html : String, width : Int32, height : Int32) -> Int32 {
 ///|
 /// Compute layout incrementally (uses cache when possible)
 /// Returns JSON layout tree
+#export_name("computeIncremental")
 pub fn computeIncremental() -> String {
   match global_tree.val {
     Some(tree) => {
@@ -226,6 +233,7 @@ pub fn computeIncremental() -> String {
 ///|
 /// Compute full layout (ignores cache)
 /// Returns JSON layout tree
+#export_name("computeFull")
 pub fn computeFull() -> String {
   match global_tree.val {
     Some(tree) => {
@@ -239,6 +247,7 @@ pub fn computeFull() -> String {
 ///|
 /// Mark a node as dirty by ID
 /// Returns true if node was found and marked
+#export_name("markDirty")
 pub fn markDirty(node_id : String) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -256,6 +265,7 @@ pub fn markDirty(node_id : String) -> Bool {
 ///|
 /// Update node style property
 /// Returns true if successful
+#export_name("updateStyle")
 pub fn updateStyle(node_id : String, css : String) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -287,6 +297,7 @@ pub fn updateStyle(node_id : String, css : String) -> Bool {
 
 ///|
 /// Resize viewport
+#export_name("resizeViewport")
 pub fn resizeViewport(width : Int32, height : Int32) -> Unit {
   match global_tree.val {
     Some(tree) => tree.resize_viewport(width.to_double(), height.to_double())
@@ -296,6 +307,7 @@ pub fn resizeViewport(width : Int32, height : Int32) -> Unit {
 
 ///|
 /// Get cache statistics as JSON
+#export_name("getCacheStats")
 pub fn getCacheStats() -> String {
   match global_stats.val {
     Some(stats) => {
@@ -317,12 +329,14 @@ pub fn getCacheStats() -> String {
 
 ///|
 /// Reset cache statistics
+#export_name("resetCacheStats")
 pub fn resetCacheStats() -> Unit {
   global_stats.val = Some(@tree.CacheStats::new())
 }
 
 ///|
 /// Check if tree needs layout recomputation
+#export_name("needsLayout")
 pub fn needsLayout() -> Bool {
   match global_tree.val {
     Some(tree) => tree.needs_layout()
@@ -332,6 +346,7 @@ pub fn needsLayout() -> Bool {
 
 ///|
 /// Destroy the current tree
+#export_name("destroyTree")
 pub fn destroyTree() -> Unit {
   global_tree.val = None
   global_stats.val = None
@@ -344,6 +359,7 @@ pub fn destroyTree() -> Unit {
 ///|
 /// Create a new node with optional ID
 /// Returns the node's UID
+#export_name("createNode")
 pub fn createNode(id : String) -> Int32 {
   let node = @tree.LayoutNode::create_with_id(id)
   node.uid
@@ -352,6 +368,7 @@ pub fn createNode(id : String) -> Int32 {
 ///|
 /// Add a child node to parent (appends to end)
 /// Returns true if successful
+#export_name("addChild")
 pub fn addChild(parent_id : String, child_id : String) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -368,6 +385,7 @@ pub fn addChild(parent_id : String, child_id : String) -> Bool {
 
 ///|
 /// Insert child at specific index
+#export_name("insertChild")
 pub fn insertChild(
   parent_id : String,
   child_id : String,
@@ -388,6 +406,7 @@ pub fn insertChild(
 
 ///|
 /// Remove child at index
+#export_name("removeChild")
 pub fn removeChild(parent_id : String, index : Int32) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -405,6 +424,7 @@ pub fn removeChild(parent_id : String, index : Int32) -> Bool {
 
 ///|
 /// Get child count
+#export_name("getChildCount")
 pub fn getChildCount(node_id : String) -> Int32 {
   match global_tree.val {
     Some(tree) =>
@@ -422,6 +442,7 @@ pub fn getChildCount(node_id : String) -> Int32 {
 
 ///|
 /// Set width in pixels
+#export_name("setWidth")
 pub fn setWidth(node_id : String, value : Double) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -438,6 +459,7 @@ pub fn setWidth(node_id : String, value : Double) -> Bool {
 
 ///|
 /// Set width as percentage (0-100)
+#export_name("setWidthPercent")
 pub fn setWidthPercent(node_id : String, value : Double) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -454,6 +476,7 @@ pub fn setWidthPercent(node_id : String, value : Double) -> Bool {
 
 ///|
 /// Set width to auto
+#export_name("setWidthAuto")
 pub fn setWidthAuto(node_id : String) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -470,6 +493,7 @@ pub fn setWidthAuto(node_id : String) -> Bool {
 
 ///|
 /// Set height in pixels
+#export_name("setHeight")
 pub fn setHeight(node_id : String, value : Double) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -486,6 +510,7 @@ pub fn setHeight(node_id : String, value : Double) -> Bool {
 
 ///|
 /// Set height as percentage (0-100)
+#export_name("setHeightPercent")
 pub fn setHeightPercent(node_id : String, value : Double) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -502,6 +527,7 @@ pub fn setHeightPercent(node_id : String, value : Double) -> Bool {
 
 ///|
 /// Set height to auto
+#export_name("setHeightAuto")
 pub fn setHeightAuto(node_id : String) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -518,6 +544,7 @@ pub fn setHeightAuto(node_id : String) -> Bool {
 
 ///|
 /// Set flex grow
+#export_name("setFlexGrow")
 pub fn setFlexGrow(node_id : String, value : Double) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -534,6 +561,7 @@ pub fn setFlexGrow(node_id : String, value : Double) -> Bool {
 
 ///|
 /// Set flex shrink
+#export_name("setFlexShrink")
 pub fn setFlexShrink(node_id : String, value : Double) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -550,6 +578,7 @@ pub fn setFlexShrink(node_id : String, value : Double) -> Bool {
 
 ///|
 /// Set flex basis in pixels
+#export_name("setFlexBasis")
 pub fn setFlexBasis(node_id : String, value : Double) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -566,6 +595,7 @@ pub fn setFlexBasis(node_id : String, value : Double) -> Bool {
 
 ///|
 /// Set flex direction: 0=row, 1=row-reverse, 2=column, 3=column-reverse
+#export_name("setFlexDirection")
 pub fn setFlexDirection(node_id : String, value : Int32) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -589,6 +619,7 @@ pub fn setFlexDirection(node_id : String, value : Int32) -> Bool {
 
 ///|
 /// Set flex wrap: 0=no-wrap, 1=wrap, 2=wrap-reverse
+#export_name("setFlexWrap")
 pub fn setFlexWrap(node_id : String, value : Int32) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -611,6 +642,7 @@ pub fn setFlexWrap(node_id : String, value : Int32) -> Bool {
 
 ///|
 /// Set justify content: 0=start, 1=end, 2=center, 3=space-between, 4=space-around, 5=space-evenly
+#export_name("setJustifyContent")
 pub fn setJustifyContent(node_id : String, value : Int32) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -636,6 +668,7 @@ pub fn setJustifyContent(node_id : String, value : Int32) -> Bool {
 
 ///|
 /// Set align items: 0=start, 1=end, 2=center, 3=stretch, 4=baseline
+#export_name("setAlignItems")
 pub fn setAlignItems(node_id : String, value : Int32) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -660,6 +693,7 @@ pub fn setAlignItems(node_id : String, value : Int32) -> Bool {
 
 ///|
 /// Set display: 0=flex, 1=none, 2=block, 3=grid
+#export_name("setDisplay")
 pub fn setDisplay(node_id : String, value : Int32) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -683,6 +717,7 @@ pub fn setDisplay(node_id : String, value : Int32) -> Bool {
 
 ///|
 /// Set margin on all sides
+#export_name("setMargin")
 pub fn setMargin(node_id : String, value : Double) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -699,6 +734,7 @@ pub fn setMargin(node_id : String, value : Double) -> Bool {
 
 ///|
 /// Set padding on all sides
+#export_name("setPadding")
 pub fn setPadding(node_id : String, value : Double) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -715,6 +751,7 @@ pub fn setPadding(node_id : String, value : Double) -> Bool {
 
 ///|
 /// Set gap (row and column)
+#export_name("setGap")
 pub fn setGap(node_id : String, value : Double) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -735,6 +772,7 @@ pub fn setGap(node_id : String, value : Double) -> Bool {
 
 ///|
 /// Get computed X position
+#export_name("getComputedLeft")
 pub fn getComputedLeft(node_id : String) -> Double {
   match global_tree.val {
     Some(tree) =>
@@ -748,6 +786,7 @@ pub fn getComputedLeft(node_id : String) -> Double {
 
 ///|
 /// Get computed Y position
+#export_name("getComputedTop")
 pub fn getComputedTop(node_id : String) -> Double {
   match global_tree.val {
     Some(tree) =>
@@ -761,6 +800,7 @@ pub fn getComputedTop(node_id : String) -> Double {
 
 ///|
 /// Get computed width
+#export_name("getComputedWidth")
 pub fn getComputedWidth(node_id : String) -> Double {
   match global_tree.val {
     Some(tree) =>
@@ -774,6 +814,7 @@ pub fn getComputedWidth(node_id : String) -> Double {
 
 ///|
 /// Get computed height
+#export_name("getComputedHeight")
 pub fn getComputedHeight(node_id : String) -> Double {
   match global_tree.val {
     Some(tree) =>
@@ -787,6 +828,7 @@ pub fn getComputedHeight(node_id : String) -> Double {
 
 ///|
 /// Check if node has new layout
+#export_name("hasNewLayout")
 pub fn hasNewLayout(node_id : String) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -800,6 +842,7 @@ pub fn hasNewLayout(node_id : String) -> Bool {
 
 ///|
 /// Mark layout as seen
+#export_name("markLayoutSeen")
 pub fn markLayoutSeen(node_id : String) -> Bool {
   match global_tree.val {
     Some(tree) =>
@@ -816,6 +859,7 @@ pub fn markLayoutSeen(node_id : String) -> Bool {
 
 ///|
 /// Calculate layout (Yoga-compatible name)
+#export_name("calculateLayout")
 pub fn calculateLayout(width : Double, height : Double) -> String {
   match global_tree.val {
     Some(tree) => {
@@ -832,6 +876,7 @@ pub fn calculateLayout(width : Double, height : Double) -> String {
 
 ///|
 /// Get ARIA snapshot in YAML format (Playwright-compatible)
+#export_name("getAriaSnapshot")
 pub fn getAriaSnapshot(html : String) -> String {
   let doc = @html.parse_document(html)
   let tree = @aom.build_accessibility_tree(doc)
@@ -840,6 +885,7 @@ pub fn getAriaSnapshot(html : String) -> String {
 
 ///|
 /// Get ARIA snapshot in JSON format
+#export_name("getAriaSnapshotJson")
 pub fn getAriaSnapshotJson(html : String) -> String {
   let doc = @html.parse_document(html)
   let tree = @aom.build_accessibility_tree(doc)
@@ -848,6 +894,7 @@ pub fn getAriaSnapshotJson(html : String) -> String {
 
 ///|
 /// Get full accessibility tree as JSON
+#export_name("getAccessibilityTree")
 pub fn getAccessibilityTree(html : String) -> String {
   let doc = @html.parse_document(html)
   let tree = @aom.build_accessibility_tree(doc)
@@ -1160,6 +1207,7 @@ pub fn calculateLayoutStructured(
 ///|
 /// Extract main content from HTML using Arc90 algorithm
 /// Returns JSON with extracted text and metadata
+#export_name("extractMainContent")
 pub fn extractMainContent(html : String) -> String {
   let doc = @html.parse_document(html)
   let tree = @aom.build_accessibility_tree(doc)

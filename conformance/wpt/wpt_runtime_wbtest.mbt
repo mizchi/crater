@@ -7,7 +7,7 @@
 /// the entire document). This builds a >2000-node document and asserts the
 /// last element keeps its real height rather than being skeletonized to 0.
 test "renderHtmlToJsonForWpt renders full document without skeleton culling" {
-  let buf = StringBuilder::new()
+  let buf = StringBuilder()
   buf.write_string(
     "<style>.row{height:10px;width:100px}#last{height:33px;width:55px}</style><body>",
   )

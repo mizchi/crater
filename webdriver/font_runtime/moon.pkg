@@ -4,25 +4,8 @@ import {
 
 supported_targets = "js"
 
+pkgtype(kind: "foreign_library")
+
 options(
-  link: {
-    "js": {
-      "exports": [
-        "loadFont",
-        "glyphToSvgPath",
-        "glyphAdvance",
-        "getFontInfo",
-        "fontName",
-        "kernAdvance",
-        "layoutText",
-        "measureText",
-        "fontWeightClass",
-        "isFixedPitch",
-        "codepointCoverage",
-        "glyphIds",
-        "tableSizes",
-      ],
-      "format": "esm",
-    },
-  },
+  link: { "js": { "format": "esm" } },
 )

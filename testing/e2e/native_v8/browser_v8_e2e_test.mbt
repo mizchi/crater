@@ -3,7 +3,7 @@
 
 ///|
 fn make_v8_browser(html : String) -> @shell.Browser {
-  let browser = new_v8_browser(800, 600)
+  let browser = @native_v8.new_v8_browser(800, 600)
   browser.set_html_content(html)
   browser
 }
@@ -199,13 +199,13 @@ test "E2E: incremental reflow matches a full rebuild on the dynamic JS path" {
     "const el = document.createElement('div'); el.textContent = 'appended'; document.body.appendChild(el);" +
     "</script></body></html>"
   // Flag off: run the script, then render the final DOM from scratch.
-  let full = new_v8_browser(800, 600)
+  let full = @native_v8.new_v8_browser(800, 600)
   full.set_incremental_reflow(false)
   full.set_html_content(html)
   let _ = full.execute_scripts()
   let want = full.render_text_full_page()
   // Flag on: baseline render, run the script (mutates), incremental re-render.
-  let incr = new_v8_browser(800, 600)
+  let incr = @native_v8.new_v8_browser(800, 600)
   incr.set_incremental_reflow(true)
   incr.set_html_content(html)
   let _ = incr.render_text_full_page()
@@ -233,14 +233,14 @@ test "E2E: cascade reuse matches a full rebuild on the dynamic JS path" {
     "document.getElementById('b').textContent = 'beta beta beta beta';" +
     "</script></body></html>"
   // Flags off: run the script, then render the final DOM from scratch.
-  let full = new_v8_browser(800, 600)
+  let full = @native_v8.new_v8_browser(800, 600)
   full.set_incremental_reflow(false)
   full.set_cascade_reuse(false)
   full.set_html_content(html)
   let _ = full.execute_scripts()
   let want = full.render_text_full_page()
   // Flags on: baseline render, run the script (mutates), reuse re-render.
-  let incr = new_v8_browser(800, 600)
+  let incr = @native_v8.new_v8_browser(800, 600)
   incr.set_incremental_reflow(true)
   incr.set_cascade_reuse(true)
   incr.set_html_content(html)

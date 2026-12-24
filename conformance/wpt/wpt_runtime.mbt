@@ -1,6 +1,7 @@
 ///|
 /// Lightweight JS export for WPT runner.
 /// Avoids linking the full JS surface that currently hits compiler ICE.
+#export_name("renderHtmlToJsonForWpt")
 pub fn renderHtmlToJsonForWpt(
   html : String,
   width : Int32,

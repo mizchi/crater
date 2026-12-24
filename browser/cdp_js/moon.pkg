@@ -4,25 +4,8 @@ import {
   "moonbitlang/core/json",
 }
 
+pkgtype(kind: "foreign_library")
+
 options(
-  link: {
-    "js": {
-      "exports": [
-        "processCdpMessage",
-        "getNextCdpMessage",
-        "hasPendingCdpMessages",
-        "resetCdpProtocol",
-        "loadHtmlContent",
-        "getCdpProtocolInfo",
-        "createNetworkRequest",
-        "createNetworkRequestWithLoader",
-        "notifyResponseReceived",
-        "notifyResponseReceivedWithLoader",
-        "notifyLoadingFinished",
-        "notifyLoadingFailed",
-        "flushNetworkEvents",
-      ],
-      "format": "esm",
-    },
-  },
+  link: { "js": { "format": "esm" } },
 )

@@ -112,6 +112,7 @@ extern "js" fn rgba_to_png_base64_js(
 /// Render an HTML document to a base64-encoded PNG via the gfx software
 /// backend (image VRT). Companion to `renderHtmlToPaintTree` (geometry);
 /// this returns true-color pixels.
+#export_name("renderHtmlToImagePngBase64")
 pub fn renderHtmlToImagePngBase64(
   html : String,
   width : Int32,
@@ -156,6 +157,7 @@ pub fn export_render_image_rgba(
 /// Render text to a base64-encoded PNG using the built-in 5x7 bitmap font
 /// (black on white) via the gfx software backend. `scale` is the pixel size
 /// of each font cell.
+#export_name("renderTextToImagePngBase64")
 pub fn renderTextToImagePngBase64(
   text : String,
   width : Int32,
@@ -226,6 +228,7 @@ pub fn export_render_web_backend_rgba(
 ///|
 /// Render HTML to a base64 PNG via the gfx web backend (see
 /// `renderHtmlViaWebBackendRgba`).
+#export_name("renderHtmlViaWebBackendPngBase64")
 pub fn renderHtmlViaWebBackendPngBase64(
   html : String,
   width : Int32,
