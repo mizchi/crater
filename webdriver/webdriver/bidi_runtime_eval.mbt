@@ -4208,7 +4208,7 @@ extern "js" fn js_evaluate_expression(
   #|         // `credentials: "omit"` sends no stored cookies or credentials and
   #|         // ignores the cookies of the response. Headers that the caller
   #|         // set itself still go out.
-  #|         const omitCredentials = reqOptions.credentials === 'omit';
+  #|         const omitCredentials = String(reqOptions.credentials) === 'omit';
   #|         const headers = new Headers(reqOptions.headers || {});
   #|         if (!headers.has('User-Agent') && globalThis.navigator && globalThis.navigator.userAgent) {
   #|           headers.set('User-Agent', String(globalThis.navigator.userAgent));

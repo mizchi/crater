@@ -28,6 +28,7 @@ test "fetch shim attaches no registered credentials when they are omitted" {
     #|globalThis.fetch('/include', { credentials: 'include' });
     #|globalThis.fetch('/omit', { credentials: 'omit' });
     #|window.fetch('/window-omit', { credentials: 'omit' });
+    #|globalThis.fetch('/object-omit', { credentials: new String('omit') });
     #|globalThis.fetch('/own-omit', { credentials: 'omit', headers: { Authorization: 'Bearer own' } });
     #|null
   run_sync_in_context(proto, 4, setup)
@@ -35,7 +36,7 @@ test "fetch shim attaches no registered credentials when they are omitted" {
   for
     expected in [
       "default sid=abc123 Bearer registered;", "same-origin sid=abc123 Bearer registered;",
-      "include sid=abc123 Bearer registered;", " omit  ;", "window-omit  ;",
+      "include sid=abc123 Bearer registered;", " omit  ;", "window-omit  ;", "object-omit  ;",
       // What the page sets itself still goes out.
        "own-omit  Bearer own;",
     ] {
