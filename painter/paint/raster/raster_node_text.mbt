@@ -13,14 +13,17 @@ fn render_node_text_content(
   clip : ClipRect?,
 ) -> Unit {
   match node.text {
+    // Fully transparent text leaves no ink.
+    Some(_) if node.paint.color.is_transparent() => ()
     Some(text_content) => {
       let (text_x, text_y, text_w) = resolve_text_render_box(node, x, y, w, h)
       match @glyph.get_glyph_provider() {
         Some(provider) => {
-          let svg_color = @svg.Color::rgb(
+          let svg_color = @svg.Color::rgba(
             node.paint.color.r,
             node.paint.color.g,
             node.paint.color.b,
+            effective_alpha_byte(node.paint.color, 1.0),
           )
           let font_size = node.paint.font_size
           let wrap_width = resolve_glyph_text_wrap_width(

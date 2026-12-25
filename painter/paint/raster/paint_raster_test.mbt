@@ -416,27 +416,7 @@ test "render_paint_node_to_framebuffer draws overline and line_through beyond gl
 
 ///|
 test "render_paint_node_to_framebuffer blends glyph text opacity from parent" {
-  @glyph.set_glyph_provider({
-    get_glyph: fn(_codepoint, font_size, _is_bold) {
-      let commands : Array[@svg.PathCommand] = [
-        MoveTo(0.0, -font_size),
-        LineTo(font_size, -font_size),
-        LineTo(font_size, 0.0),
-        LineTo(0.0, 0.0),
-        ClosePath,
-      ]
-      (commands, font_size)
-    },
-    get_kern: fn(_left, _right, _font_size, _is_bold) { 0.0 },
-    get_glyph_by_weight: None,
-    get_kern_by_weight: None,
-    ascent_ratio: 1.0,
-    get_glyph_for_family: None,
-    get_kern_for_family: None,
-    get_glyph_for_family_by_weight: None,
-    get_kern_for_family_by_weight: None,
-    get_ascent_for_family: None,
-  })
+  @glyph.set_glyph_provider(square_glyph_provider())
 
   let parent_style = @style.Style::default()
   parent_style.opacity = 0.5
@@ -472,6 +452,135 @@ test "render_paint_node_to_framebuffer blends glyph text opacity from parent" {
   inspect(color.g > 100 && color.g < 200, content="true")
   inspect(color.b > 100 && color.b < 200, content="true")
   @glyph.clear_glyph_provider()
+}
+
+///|
+fn square_glyph_provider() -> @glyph.GlyphProvider {
+  {
+    get_glyph: fn(_codepoint, font_size, _is_bold) {
+      let commands : Array[@svg.PathCommand] = [
+        MoveTo(0.0, -font_size),
+        LineTo(font_size, -font_size),
+        LineTo(font_size, 0.0),
+        LineTo(0.0, 0.0),
+        ClosePath,
+      ]
+      (commands, font_size)
+    },
+    get_kern: fn(_left, _right, _font_size, _is_bold) { 0.0 },
+    get_glyph_by_weight: None,
+    get_kern_by_weight: None,
+    ascent_ratio: 1.0,
+    get_glyph_for_family: None,
+    get_kern_for_family: None,
+    get_glyph_for_family_by_weight: None,
+    get_kern_for_family_by_weight: None,
+    get_ascent_for_family: None,
+  }
+}
+
+///|
+test "render_paint_node_to_framebuffer applies the alpha of the text color" {
+  fn text_pixel(alpha : Double) {
+    let style = @style.Style::default()
+    style.color = @types.Color::rgba(0, 0, 0, alpha)
+    style.font_size = 10.0
+    let node = @paint_model.PaintNode::new(
+      "#text",
+      "#text",
+      0.0,
+      0.0,
+      12.0,
+      12.0,
+      @paint_model.PaintProperties::from_style(style),
+      [],
+      text=Some("A"),
+    )
+    let fb = @raster.Framebuffer::new(12, 12)
+    let palette = @raster.DynamicPalette::new()
+    @raster.render_paint_node_to_framebuffer(node, fb, palette)
+    let color = palette.colors[fb.get_pixel(5, 5)]
+    let inked = fb.pixels.iter().filter(pixel => pixel != 0).count()
+    (color.r, inked)
+  }
+
+  @glyph.set_glyph_provider(square_glyph_provider())
+  debug_inspect(text_pixel(1.0), content="(0, 100)")
+  debug_inspect(text_pixel(0.5), content="(128, 100)")
+  debug_inspect(text_pixel(0.0), content="(255, 0)")
+  @glyph.clear_glyph_provider()
+  // The bitmap font has no blending, but must not draw transparent text.
+  debug_inspect(text_pixel(0.0), content="(255, 0)")
+}
+
+///|
+test "render_paint_node_to_framebuffer keeps clipped children off the border" {
+  fn painted_row(overflow : @types.Overflow) {
+    let child_style = @style.Style::default()
+    child_style.background_color = @types.Color::rgb(0, 0, 255)
+    let child = @paint_model.PaintNode::new(
+      "child",
+      "div",
+      2.0,
+      2.0,
+      20.0,
+      20.0,
+      @paint_model.PaintProperties::from_style(child_style),
+      [],
+    )
+    let red = @types.Color::rgb(255, 0, 0)
+    let paint = {
+      ..@paint_model.PaintProperties::default(),
+      border_top_width: 2.0,
+      border_right_width: 3.0,
+      border_bottom_width: 2.0,
+      border_left_width: 2.0,
+      border_top_color: red,
+      border_right_color: red,
+      border_bottom_color: red,
+      border_left_color: red,
+    }
+    let parent = @paint_model.PaintNode::new(
+      "parent",
+      "div",
+      0.0,
+      0.0,
+      12.0,
+      12.0,
+      paint,
+      [child],
+      overflow_x=overflow,
+      overflow_y=overflow,
+    )
+    let fb = @raster.Framebuffer::new(16, 16)
+    let palette = @raster.DynamicPalette::new()
+    @raster.render_paint_node_to_framebuffer(parent, fb, palette)
+    let row = StringBuilder()
+    for x in 0..<16 {
+      let color = palette.colors[fb.get_pixel(x, 6)]
+      row.write_char(
+        match (color.r, color.g, color.b) {
+          (255, 0, 0) => 'r'
+          (0, 0, 255) => 'b'
+          _ => '.'
+        },
+      )
+    }
+    row.to_string()
+  }
+
+  inspect(
+    painted_row(@types.Hidden),
+    content=(
+      #|rrbbbbbbbrrr....
+    ),
+  )
+  inspect(
+    painted_row(@types.Visible),
+    content=(
+      #|rrbbbbbbbbbbbbbb
+    ),
+  )
 }
 
 ///|

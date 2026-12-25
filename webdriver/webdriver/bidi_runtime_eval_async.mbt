@@ -108,18 +108,21 @@ extern "js" fn js_evaluate_expression_async(
   #|     win.pageYOffset = 0;
   #|     win._listeners = {};
   #|     win.addEventListener = function(type, fn) {
-  #|       if (!this._listeners[type]) this._listeners[type] = [];
-  #|       this._listeners[type].push(fn);
+  #|       const target = this || win;
+  #|       if (!target._listeners[type]) target._listeners[type] = [];
+  #|       target._listeners[type].push(fn);
   #|     };
   #|     win.removeEventListener = function(type, fn) {
-  #|       if (!this._listeners[type]) return;
-  #|       this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
+  #|       const target = this || win;
+  #|       if (!target._listeners[type]) return;
+  #|       target._listeners[type] = target._listeners[type].filter((f) => f !== fn);
   #|     };
   #|     win.dispatchEvent = function(event) {
-  #|       try { event.currentTarget = this; } catch (_e) {}
-  #|       const listeners = this._listeners[event.type] || [];
+  #|       const target = this || win;
+  #|       try { event.currentTarget = target; } catch (_e) {}
+  #|       const listeners = target._listeners[event.type] || [];
   #|       for (const fn of listeners) {
-  #|         try { fn.call(this, event); } catch (_e) {}
+  #|         try { fn.call(target, event); } catch (_e) {}
   #|       }
   #|       return !event.defaultPrevented;
   #|     };
@@ -577,18 +580,21 @@ extern "js" fn js_eval_and_send_async(
   #|     win.pageYOffset = 0;
   #|     win._listeners = {};
   #|     win.addEventListener = function(type, fn) {
-  #|       if (!this._listeners[type]) this._listeners[type] = [];
-  #|       this._listeners[type].push(fn);
+  #|       const target = this || win;
+  #|       if (!target._listeners[type]) target._listeners[type] = [];
+  #|       target._listeners[type].push(fn);
   #|     };
   #|     win.removeEventListener = function(type, fn) {
-  #|       if (!this._listeners[type]) return;
-  #|       this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
+  #|       const target = this || win;
+  #|       if (!target._listeners[type]) return;
+  #|       target._listeners[type] = target._listeners[type].filter((f) => f !== fn);
   #|     };
   #|     win.dispatchEvent = function(event) {
-  #|       try { event.currentTarget = this; } catch (_e) {}
-  #|       const listeners = this._listeners[event.type] || [];
+  #|       const target = this || win;
+  #|       try { event.currentTarget = target; } catch (_e) {}
+  #|       const listeners = target._listeners[event.type] || [];
   #|       for (const fn of listeners) {
-  #|         try { fn.call(this, event); } catch (_e) {}
+  #|         try { fn.call(target, event); } catch (_e) {}
   #|       }
   #|       return !event.defaultPrevented;
   #|     };

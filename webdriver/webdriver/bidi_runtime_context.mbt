@@ -1,6 +1,12 @@
 ///|
 /// Reset JS-side runtime globals between WebSocket sessions.
-extern "js" fn reset_runtime_js_state() -> Unit =
+fn reset_runtime_js_state() -> Unit {
+  install_context_window_api()
+  js_reset_runtime_js_state()
+}
+
+///|
+extern "js" fn js_reset_runtime_js_state() -> Unit =
   #| () => {
   #|   try {
   #|     globalThis.__bidiCurrentContext = "default-context";
@@ -69,68 +75,6 @@ extern "js" fn reset_runtime_js_state() -> Unit =
   #|       };
   #|     };
   #|     installWindowGlobalSync();
-  #|     const installContextWindowApi = () => {
-  #|       if (typeof globalThis.__bidiInstallContextWindowApi === "function") return;
-  #|       const nativeTimers = globalThis.__bidiNativeWindowTimers || {
-  #|         setTimeout: typeof globalThis.setTimeout === "function" ? globalThis.setTimeout : undefined,
-  #|         clearTimeout: typeof globalThis.clearTimeout === "function" ? globalThis.clearTimeout : undefined,
-  #|         setInterval: typeof globalThis.setInterval === "function" ? globalThis.setInterval : undefined,
-  #|         clearInterval: typeof globalThis.clearInterval === "function" ? globalThis.clearInterval : undefined,
-  #|         queueMicrotask: typeof globalThis.queueMicrotask === "function" ? globalThis.queueMicrotask : undefined,
-  #|         requestAnimationFrame: typeof globalThis.requestAnimationFrame === "function" ? globalThis.requestAnimationFrame : undefined,
-  #|         cancelAnimationFrame: typeof globalThis.cancelAnimationFrame === "function" ? globalThis.cancelAnimationFrame : undefined,
-  #|       };
-  #|       globalThis.__bidiNativeWindowTimers = nativeTimers;
-  #|       const nativeFetch = globalThis.__bidiNativeWindowFetch || (
-  #|         typeof globalThis.fetch === "function" ? globalThis.fetch : undefined
-  #|       );
-  #|       globalThis.__bidiNativeWindowFetch = nativeFetch;
-  #|       const bindNative = (name, fallback) => {
-  #|         const fn = nativeTimers[name];
-  #|         return typeof fn === "function" ? fn.bind(globalThis) : fallback;
-  #|       };
-  #|       globalThis.__bidiInstallContextWindowApi = (win) => {
-  #|         if (!win || typeof win !== "object") return win;
-  #|         win.window = win;
-  #|         win.self = win;
-  #|         if (!win.parent) win.parent = win;
-  #|         if (!win.top) win.top = win;
-  #|         win.setTimeout = bindNative("setTimeout", (handler, timeout) => {
-  #|           if (typeof handler === "function") handler();
-  #|           return 0;
-  #|         });
-  #|         win.clearTimeout = bindNative("clearTimeout", (_id) => undefined);
-  #|         win.setInterval = bindNative("setInterval", win.setTimeout);
-  #|         win.clearInterval = bindNative("clearInterval", win.clearTimeout);
-  #|         win.queueMicrotask = bindNative("queueMicrotask", (callback) => Promise.resolve().then(callback));
-  #|         win.requestAnimationFrame = bindNative("requestAnimationFrame", (callback) =>
-  #|           win.setTimeout(() => {
-  #|             if (typeof callback === "function") callback(Date.now());
-  #|           }, 16)
-  #|         );
-  #|         win.cancelAnimationFrame = bindNative("cancelAnimationFrame", win.clearTimeout);
-  #|         win.fetch = function(url, options) {
-  #|           const fetchFn = globalThis.__craterUseObservableFetch
-  #|             ? (globalThis.__craterObservableFetch || globalThis.__fetchInternal)
-  #|             : globalThis.__fetchInternal;
-  #|           const fallback = globalThis.fetch !== win.fetch ? globalThis.fetch : nativeFetch;
-  #|           const target = fetchFn || fallback;
-  #|           if (typeof target !== "function") return Promise.reject(new TypeError("fetch is not available"));
-  #|           return target.call(globalThis, url, options);
-  #|         };
-  #|         for (const name of [
-  #|           "Response", "Request", "Headers", "Blob", "FormData", "URL", "URLSearchParams",
-  #|           "getComputedStyle", "matchMedia", "Event", "UIEvent", "MouseEvent", "PointerEvent",
-  #|           "FocusEvent", "KeyboardEvent", "InputEvent", "CompositionEvent", "CustomEvent",
-  #|           "MessageEvent", "StorageEvent", "DragEvent", "ClipboardEvent", "DataTransfer",
-  #|           "DOMParser", "DOMException", "Node", "Attr", "Element", "HTMLElement", "Document",
-  #|         ]) {
-  #|           if (win[name] === undefined && globalThis[name] !== undefined) win[name] = globalThis[name];
-  #|         }
-  #|         return win;
-  #|       };
-  #|     };
-  #|     installContextWindowApi();
   #|     globalThis.__bidiPatchNavigatorTarget = (target, patch) => {
   #|       if (!target || typeof target !== "object") return null;
   #|       const current = target.navigator && typeof target.navigator === "object"
@@ -505,18 +449,21 @@ extern "js" fn js_set_runtime_context(ctx_id : String) -> Unit =
   #|     win.pageYOffset = 0;
   #|     win._listeners = {};
   #|     win.addEventListener = function(type, fn) {
-  #|       if (!this._listeners[type]) this._listeners[type] = [];
-  #|       this._listeners[type].push(fn);
+  #|       const target = this || win;
+  #|       if (!target._listeners[type]) target._listeners[type] = [];
+  #|       target._listeners[type].push(fn);
   #|     };
   #|     win.removeEventListener = function(type, fn) {
-  #|       if (!this._listeners[type]) return;
-  #|       this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
+  #|       const target = this || win;
+  #|       if (!target._listeners[type]) return;
+  #|       target._listeners[type] = target._listeners[type].filter((f) => f !== fn);
   #|     };
   #|     win.dispatchEvent = function(event) {
-  #|       try { event.currentTarget = this; } catch (_e) {}
-  #|       const listeners = this._listeners[event.type] || [];
+  #|       const target = this || win;
+  #|       try { event.currentTarget = target; } catch (_e) {}
+  #|       const listeners = target._listeners[event.type] || [];
   #|       for (const fn of listeners) {
-  #|         try { fn.call(this, event); } catch (_e) {}
+  #|         try { fn.call(target, event); } catch (_e) {}
   #|       }
   #|       return !event.defaultPrevented;
   #|     };
@@ -787,18 +734,21 @@ extern "js" fn js_set_runtime_context_frames(
   #|       win.pageYOffset = 0;
   #|       win._listeners = {};
   #|       win.addEventListener = function(type, fn) {
-  #|         if (!this._listeners[type]) this._listeners[type] = [];
-  #|         this._listeners[type].push(fn);
+  #|         const target = this || win;
+  #|         if (!target._listeners[type]) target._listeners[type] = [];
+  #|         target._listeners[type].push(fn);
   #|       };
   #|       win.removeEventListener = function(type, fn) {
-  #|         if (!this._listeners[type]) return;
-  #|         this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
+  #|         const target = this || win;
+  #|         if (!target._listeners[type]) return;
+  #|         target._listeners[type] = target._listeners[type].filter((f) => f !== fn);
   #|       };
   #|       win.dispatchEvent = function(event) {
-  #|         try { event.currentTarget = this; } catch (_e) {}
-  #|         const listeners = this._listeners[event.type] || [];
+  #|         const target = this || win;
+  #|         try { event.currentTarget = target; } catch (_e) {}
+  #|         const listeners = target._listeners[event.type] || [];
   #|         for (const fn of listeners) {
-  #|           try { fn.call(this, event); } catch (_e) {}
+  #|           try { fn.call(target, event); } catch (_e) {}
   #|         }
   #|         return !event.defaultPrevented;
   #|       };

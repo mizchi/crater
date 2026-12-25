@@ -182,7 +182,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: flaker-daily-${{ matrix.task_id }}
-          path: flaker-daily/${{ matrix.task_id }}
+          # Keep the <task id>/ directory: the summary job merges the artifacts
+          # and reads the task id from it.
+          path: flaker-daily
           if-no-files-found: warn
 
       - name: Fail job when task failed

@@ -590,6 +590,7 @@ fn compute_ua_default_style(tag : String) -> @style.Style {
         ..default_style,
         display: @types.Table,
         border_spacing: 2.0,
+        border_spacing_vertical: 2.0,
       }
     "tr" => { ..default_style, display: @types.TableRow, }
     "td" =>
@@ -638,6 +639,141 @@ fn compute_ua_default_style(tag : String) -> @style.Style {
       } else {
         default_style
       }
+  }
+}
+
+///|
+/// Browsers use 13px, not 16px, as the default size of the generic `monospace`
+/// family, and scale the other size keywords with it.
+let monospace_keyword_size_ratio : Double = 13.0 / 16.0
+
+///|
+fn is_absolute_font_size_keyword(value : String) -> Bool {
+  match value.trim().to_lower() {
+    "xx-small"
+    | "x-small"
+    | "small"
+    | "medium"
+    | "large"
+    | "x-large"
+    | "xx-large" => true
+    _ => false
+  }
+}
+
+///|
+fn is_font_size_keyword_declaration(prop : String, value : String) -> Bool {
+  prop.to_lower() == "font-size" && is_absolute_font_size_keyword(value)
+}
+
+///|
+/// The size keyword that sets the font size of an element in the `monospace`
+/// family. `monospace_keyword_size_ratio` applies to it.
+priv struct MonospaceKeywordSize {
+  /// Index of its inline declaration, or -1 if a style sheet declares it.
+  inline_index : Int32
+  /// The author `line-height`, which must not scale with the font size.
+  line_height : String?
+}
+
+///|
+fn find_monospace_keyword_size(
+  cascaded : @css.CascadedValues?,
+  inline_css : String?,
+  inherited_family : String,
+) -> MonospaceKeywordSize? {
+  let inline_declarations = match inline_css {
+    Some(css) => parse_inline_declarations_cached(css)
+    None => []
+  }
+  let cascaded_size = match cascaded {
+    Some(values) => values.get_value("font-size")
+    None => None
+  }
+  // Almost no element has such a declaration.
+  if !(cascaded_size is Some(size) && is_absolute_font_size_keyword(size)) &&
+    !inline_declarations
+    .iter()
+    .any(d => is_font_size_keyword_declaration(d.0, d.1)) {
+    return None
+  }
+  let declarations : Array[(String, String, Int32)] = []
+  match cascaded {
+    Some(values) => {
+      let ordered : Array[(String, String, Int32)] = []
+      for prop in ["font", "font-family", "font-size", "line-height"] {
+        match values.get(prop) {
+          Some({ value: @css.PropertyValue::Value(value), source_order, .. }) =>
+            ordered.push((prop, value, source_order))
+          _ => ()
+        }
+      }
+      ordered.sort_by((a, b) => a.2 - b.2)
+      for declaration in ordered {
+        declarations.push((declaration.0, declaration.1, -1))
+      }
+    }
+    None => ()
+  }
+  for i, declaration in inline_declarations {
+    declarations.push((declaration.0.to_lower(), declaration.1, i))
+  }
+  let mut is_monospace = inherited_family.trim().to_lower() == "monospace"
+  let mut is_keyword = false
+  let mut inline_index = -1
+  let mut line_height : String? = None
+  for declaration in declarations {
+    let (prop, value, index) = declaration
+    match prop {
+      "font-family" => is_monospace = value.trim().to_lower() == "monospace"
+      "font-size" => {
+        is_keyword = is_absolute_font_size_keyword(value)
+        inline_index = index
+      }
+      "font" => {
+        is_monospace = value.trim().to_lower().has_suffix(" monospace") &&
+          !value.contains(",")
+        is_keyword = false
+        line_height = None
+      }
+      "line-height" => line_height = Some(value)
+      _ => ()
+    }
+  }
+  if is_monospace && is_keyword {
+    Some({ inline_index, line_height, })
+  } else {
+    None
+  }
+}
+
+///|
+/// Scale the font size that a keyword just set, before anything resolves
+/// against it.
+fn apply_monospace_keyword_size(
+  style : @style.Style,
+  keyword_size : MonospaceKeywordSize,
+  css_vars : Map[String, String],
+  viewport_width : Double,
+  viewport_height : Double,
+  parent_style : @style.Style?,
+) -> @style.Style {
+  let scaled = apply_css_property_with_viewport(
+    style,
+    "font-size",
+    "\{style.font_size * monospace_keyword_size_ratio}px",
+    viewport_width,
+    viewport_height,
+    css_vars,
+    parent_style,
+  )
+  match keyword_size.line_height {
+    Some(value) =>
+      apply_css_property_with_viewport(
+        scaled, "line-height", value, viewport_width, viewport_height, css_vars,
+        parent_style,
+      )
+    None => scaled
   }
 }
 
@@ -944,6 +1080,7 @@ fn apply_cascaded_to_style(
     style.font_weight = ua_style.font_weight
   }
   style.border_spacing = ua_style.border_spacing
+  style.border_spacing_vertical = ua_style.border_spacing_vertical
   style.border_collapse = ua_style.border_collapse
   style.text_decoration_underline = ua_style.text_decoration_underline
   style.text_decoration_line_through = ua_style.text_decoration_line_through
@@ -1082,6 +1219,11 @@ fn apply_cascaded_to_style(
 
   // Apply font metrics first so em/ch/ex units in later properties
   // (width/height/gap/etc.) resolve against the element's own font.
+  let monospace_keyword_size = find_monospace_keyword_size(
+    cascaded,
+    inline_css,
+    style.font_family,
+  )
   match cascaded {
     Some(cascaded_values) => {
       let mut font_present = false
@@ -1159,6 +1301,18 @@ fn apply_cascaded_to_style(
           element_css_vars,
           parent_style,
         )
+        if next_prop == "font-size" &&
+          monospace_keyword_size is Some(keyword_size) &&
+          keyword_size.inline_index < 0 {
+          style = apply_monospace_keyword_size(
+            style,
+            keyword_size,
+            element_css_vars,
+            ctx.viewport_width,
+            ctx.viewport_height,
+            parent_style,
+          )
+        }
         match next_prop {
           "font" => font_present = false
           "font-size" => font_size_present = false
@@ -1229,6 +1383,7 @@ fn apply_cascaded_to_style(
         ctx.viewport_width,
         ctx.viewport_height,
         parent_style,
+        monospace_keyword_size?,
       )
     None => ()
   }
@@ -1546,6 +1701,7 @@ fn apply_inline_css_with_vars(
   viewport_width : Double,
   viewport_height : Double,
   inherited_parent_style : @style.Style?,
+  monospace_keyword_size? : MonospaceKeywordSize,
 ) -> @style.Style {
   let mut result = target
   let declarations = parse_inline_declarations_cached(inline_css)
@@ -1554,6 +1710,12 @@ fn apply_inline_css_with_vars(
     result = apply_css_property_with_viewport(
       result, prop, value, viewport_width, viewport_height, css_vars, inherited_parent_style,
     )
+    if monospace_keyword_size is Some(keyword_size) &&
+      keyword_size.inline_index == i {
+      result = apply_monospace_keyword_size(
+        result, keyword_size, css_vars, viewport_width, viewport_height, inherited_parent_style,
+      )
+    }
   }
   result
 }

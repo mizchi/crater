@@ -2,12 +2,60 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { extractWorkflowJob, extractWorkflowStep } from "./ci-workflow-test-helpers";
 import { buildFlakerBatchSummary } from "./flaker-batch-summary-core.ts";
 import { loadFlakerBatchSummaryInputs } from "./flaker-batch-summary-loader.ts";
 import { loadVrtArtifactReports } from "./vrt-report-loader.ts";
 import { buildVrtArtifactSummary } from "./vrt-report-summary-core.ts";
 
+function workflowValue(step: string, key: string): string | undefined {
+  return new RegExp(`^\\s*${key}:\\s*(.+)$`, "m").exec(step)?.[1].trim();
+}
+
 describe("loadFlakerBatchSummaryInputs", () => {
+  it("finds every task in the artifacts of the daily workflow", () => {
+    const workflow = fs.readFileSync(
+      new URL("../.github/workflows/flaker-daily.yml", import.meta.url),
+      "utf8",
+    );
+    const upload = extractWorkflowStep(
+      extractWorkflowJob(workflow, "playwright-full-batch"),
+      "Upload flaker nightly task artifact",
+    );
+    const download = extractWorkflowStep(
+      extractWorkflowJob(workflow, "flaker-daily-summary"),
+      "Download nightly task artifacts",
+    );
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "crater-flaker-daily-artifacts-"));
+    const downloadDir = path.join(root, workflowValue(download, "path")!);
+    const taskIds = ["paint-vrt", "bidi-e2e"];
+
+    for (const taskId of taskIds) {
+      const expand = (value: string) => value.replaceAll("${{ matrix.task_id }}", taskId);
+      // One runner per task: record the task, then upload the directory.
+      const workspace = path.join(root, `runner-${taskId}`);
+      const summaryDir = path.join(workspace, "flaker-daily", taskId, "playwright-summary");
+      fs.mkdirSync(summaryDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(summaryDir, `${taskId}.json`),
+        JSON.stringify({
+          totals: { total: 3, failed: 1, flaky: 0, skipped: 0, timedout: 0, interrupted: 0 },
+        }),
+        "utf8",
+      );
+      const merged = workflowValue(download, "merge-multiple") === "true";
+      fs.cpSync(
+        path.join(workspace, expand(workflowValue(upload, "path")!)),
+        merged ? downloadDir : path.join(downloadDir, expand(workflowValue(upload, "name")!)),
+        { recursive: true },
+      );
+    }
+
+    const loaded = loadFlakerBatchSummaryInputs(downloadDir);
+
+    expect([...loaded.playwrightSummaries.keys()].sort()).toEqual([...taskIds].sort());
+  });
+
   it("loads playwright, flaker, and vrt summaries from downloaded artifacts", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "crater-flaker-batch-summary-"));
     fs.mkdirSync(path.join(root, "paint-vrt", "playwright-summary"), { recursive: true });

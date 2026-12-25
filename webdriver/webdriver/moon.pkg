@@ -16,6 +16,7 @@ import {
   "mizchi/crater-dom/css/responsive",
   "mizchi/css/values" @types,
   "mizchi/crater-core" @layout_types,
+  "mizchi/crater-core/node",
   "mizchi/crater-browser/cdp",
   "mizchi/crater-browser/http" @browser_http,
   "mizchi/crater-browser-http" @http,
@@ -46,3 +47,7 @@ import {
 warnings = "-unused_package"
 
 supported_targets = "js"
+
+// The tests share one JavaScript global object, so they must not overlap.
+
+max_concurrent_tests = 1

@@ -1,6 +1,7 @@
 import {
   "mizchi/css/style",
   "mizchi/css/values" @types,
+  "moonbitlang/core/cmp",
 }
 
 import {

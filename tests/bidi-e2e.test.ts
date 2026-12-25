@@ -272,6 +272,36 @@ test.describe("BiDi Protocol E2E Tests", () => {
     expect(closeResp.type).toBe("success");
   });
 
+  test("page exceptions do not end the server", async () => {
+    const createResp = await client.send("browsingContext.create", {
+      type: "tab",
+    });
+    const context = (createResp.result as { context: string }).context;
+    const evaluate = (expression: string) =>
+      client.send("script.evaluate", {
+        expression,
+        target: { context },
+        awaitPromise: false,
+      });
+
+    // Each of these once ended the server process, and every session with it.
+    for (const script of [
+      "window.setTimeout(() => { throw new Error('timer'); }, 1); 1",
+      "queueMicrotask(() => { throw new Error('microtask'); }); 1",
+      "Promise.reject(new Error('rejection')); 1",
+      "setTimeout(async () => { throw new Error('async timer'); }, 1); 1",
+      "window.setTimeout(() => { throw Object.create(null); }, 1); 1",
+      "setTimeout(() => { throw Object.create(null); }, 1); 1",
+      "Promise.reject(Object.create(null)); 1",
+    ]) {
+      expect((await evaluate(script)).type, script).toBe("success");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const alive = await evaluate("21 * 2");
+      expect((alive.result as { result: { value: number } }).result.value, script).toBe(42);
+    }
+    await client.send("browsingContext.close", { context });
+  });
+
   test("validation: invalid maxDepth type returns error", async () => {
     const resp = await client.send("browsingContext.getTree", {
       maxDepth: "invalid",

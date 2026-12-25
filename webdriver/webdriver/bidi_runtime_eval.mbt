@@ -328,68 +328,6 @@ extern "js" fn js_evaluate_expression(
   #|     };
   #|   };
   #|   installWindowGlobalSync();
-  #|   const installContextWindowApi = () => {
-  #|     if (typeof globalThis.__bidiInstallContextWindowApi === "function") return;
-  #|     const nativeTimers = globalThis.__bidiNativeWindowTimers || {
-  #|       setTimeout: typeof globalThis.setTimeout === "function" ? globalThis.setTimeout : undefined,
-  #|       clearTimeout: typeof globalThis.clearTimeout === "function" ? globalThis.clearTimeout : undefined,
-  #|       setInterval: typeof globalThis.setInterval === "function" ? globalThis.setInterval : undefined,
-  #|       clearInterval: typeof globalThis.clearInterval === "function" ? globalThis.clearInterval : undefined,
-  #|       queueMicrotask: typeof globalThis.queueMicrotask === "function" ? globalThis.queueMicrotask : undefined,
-  #|       requestAnimationFrame: typeof globalThis.requestAnimationFrame === "function" ? globalThis.requestAnimationFrame : undefined,
-  #|       cancelAnimationFrame: typeof globalThis.cancelAnimationFrame === "function" ? globalThis.cancelAnimationFrame : undefined,
-  #|     };
-  #|     globalThis.__bidiNativeWindowTimers = nativeTimers;
-  #|     const nativeFetch = globalThis.__bidiNativeWindowFetch || (
-  #|       typeof globalThis.fetch === "function" ? globalThis.fetch : undefined
-  #|     );
-  #|     globalThis.__bidiNativeWindowFetch = nativeFetch;
-  #|     const bindNative = (name, fallback) => {
-  #|       const fn = nativeTimers[name];
-  #|       return typeof fn === "function" ? fn.bind(globalThis) : fallback;
-  #|     };
-  #|     globalThis.__bidiInstallContextWindowApi = (win) => {
-  #|       if (!win || typeof win !== "object") return win;
-  #|       win.window = win;
-  #|       win.self = win;
-  #|       if (!win.parent) win.parent = win;
-  #|       if (!win.top) win.top = win;
-  #|       win.setTimeout = bindNative("setTimeout", (handler, timeout) => {
-  #|         if (typeof handler === "function") handler();
-  #|         return 0;
-  #|       });
-  #|       win.clearTimeout = bindNative("clearTimeout", (_id) => undefined);
-  #|       win.setInterval = bindNative("setInterval", win.setTimeout);
-  #|       win.clearInterval = bindNative("clearInterval", win.clearTimeout);
-  #|       win.queueMicrotask = bindNative("queueMicrotask", (callback) => Promise.resolve().then(callback));
-  #|       win.requestAnimationFrame = bindNative("requestAnimationFrame", (callback) =>
-  #|         win.setTimeout(() => {
-  #|           if (typeof callback === "function") callback(Date.now());
-  #|         }, 16)
-  #|       );
-  #|       win.cancelAnimationFrame = bindNative("cancelAnimationFrame", win.clearTimeout);
-  #|       win.fetch = function(url, options) {
-  #|         const fetchFn = globalThis.__craterUseObservableFetch
-  #|           ? (globalThis.__craterObservableFetch || globalThis.__fetchInternal)
-  #|           : globalThis.__fetchInternal;
-  #|         const fallback = globalThis.fetch !== win.fetch ? globalThis.fetch : nativeFetch;
-  #|         const target = fetchFn || fallback;
-  #|         if (typeof target !== "function") return Promise.reject(new TypeError("fetch is not available"));
-  #|         return target.call(globalThis, url, options);
-  #|       };
-  #|       for (const name of [
-  #|         "Response", "Request", "Headers", "Blob", "FormData", "URL", "URLSearchParams",
-  #|         "getComputedStyle", "matchMedia", "Event", "UIEvent", "MouseEvent", "PointerEvent",
-  #|         "FocusEvent", "KeyboardEvent", "InputEvent", "CompositionEvent", "CustomEvent",
-  #|         "MessageEvent", "StorageEvent", "DragEvent", "ClipboardEvent", "DataTransfer",
-  #|         "DOMParser", "DOMException", "Node", "Attr", "Element", "HTMLElement", "Document",
-  #|       ]) {
-  #|         if (win[name] === undefined && globalThis[name] !== undefined) win[name] = globalThis[name];
-  #|       }
-  #|       return win;
-  #|     };
-  #|   };
-  #|   installContextWindowApi();
   #|
   #|   // Setup Mock DOM if not already present
   #|   if (!globalThis.document) {
@@ -3115,31 +3053,34 @@ extern "js" fn js_evaluate_expression(
   #|       globalThis._listeners = {};
   #|     }
   #|     globalThis.addEventListener = function(type, listener) {
+  #|       const target = this || globalThis;
   #|       if (!listener) return;
   #|       const eventType = String(type);
-  #|       if (!this._listeners[eventType]) this._listeners[eventType] = [];
-  #|       if (!this._listeners[eventType].includes(listener)) {
-  #|         this._listeners[eventType].push(listener);
+  #|       if (!target._listeners[eventType]) target._listeners[eventType] = [];
+  #|       if (!target._listeners[eventType].includes(listener)) {
+  #|         target._listeners[eventType].push(listener);
   #|       }
   #|     };
   #|     globalThis.removeEventListener = function(type, listener) {
+  #|       const target = this || globalThis;
   #|       const eventType = String(type);
-  #|       if (!this._listeners[eventType]) return;
-  #|       this._listeners[eventType] = this._listeners[eventType].filter((entry) => entry !== listener);
+  #|       if (!target._listeners[eventType]) return;
+  #|       target._listeners[eventType] = target._listeners[eventType].filter((entry) => entry !== listener);
   #|     };
   #|     globalThis.dispatchEvent = function(event) {
+  #|       const target = this || globalThis;
   #|       if (!event || !event.type) {
   #|         throw new TypeError("Failed to execute dispatchEvent: parameter 1 is not of type Event");
   #|       }
-  #|       prepareEventForCurrentTarget(event, this);
+  #|       prepareEventForCurrentTarget(event, target);
   #|       if (event.__retargetSuppressed) return !event.defaultPrevented;
-  #|       const listeners = this._listeners[String(event.type)] || [];
+  #|       const listeners = target._listeners[String(event.type)] || [];
   #|       const previousEvent = globalThis.event;
   #|       globalThis.event = event;
   #|       try {
   #|         for (const listener of listeners.slice()) {
   #|           try {
-  #|             if (typeof listener === "function") listener.call(this, event);
+  #|             if (typeof listener === "function") listener.call(target, event);
   #|             else if (listener && typeof listener.handleEvent === "function") listener.handleEvent(event);
   #|           } catch (_listenerError) {}
   #|         }
@@ -3155,12 +3096,15 @@ extern "js" fn js_evaluate_expression(
   #|     const nativePageClearInterval = nativePageTimers.clearInterval || globalThis.clearInterval;
   #|     const reportAsyncPageError = (error) => {
   #|       if (!globalThis.__bidiPageErrors) globalThis.__bidiPageErrors = [];
-  #|       globalThis.__bidiPageErrors.push(String(error));
+  #|       let description = "unknown error";
+  #|       // Pages can throw values that have no string form.
+  #|       try { description = String(error); } catch (_stringError) {}
+  #|       globalThis.__bidiPageErrors.push(description);
   #|       try {
   #|         const event = globalThis.__bidiCreateEvent
   #|           ? globalThis.__bidiCreateEvent("error", { bubbles: false, cancelable: true })
   #|           : { type: "error", bubbles: false, cancelable: true, defaultPrevented: false };
-  #|         event.message = error && error.message ? String(error.message) : String(error);
+  #|         event.message = error && error.message ? String(error.message) : description;
   #|         event.error = error;
   #|         globalThis.dispatchEvent(event);
   #|       } catch (_dispatchError) {}
@@ -3180,6 +3124,15 @@ extern "js" fn js_evaluate_expression(
   #|     if (typeof nativePageSetTimeout === "function") {
   #|       globalThis.setTimeout = function(handler, timeout, ...args) {
   #|         return nativePageSetTimeout(wrapAsyncPageCallback(handler, args), timeout);
+  #|       };
+  #|     }
+  #|     const nativePageQueueMicrotask = nativePageTimers.queueMicrotask || globalThis.queueMicrotask;
+  #|     if (typeof nativePageQueueMicrotask === "function") {
+  #|       globalThis.queueMicrotask = function(callback) {
+  #|         if (typeof callback !== "function") {
+  #|           throw new TypeError("queueMicrotask: the callback is not a function");
+  #|         }
+  #|         return nativePageQueueMicrotask(wrapAsyncPageCallback(callback, []));
   #|       };
   #|     }
   #|     if (typeof nativePageClearTimeout === "function") {
@@ -4037,14 +3990,15 @@ extern "js" fn js_evaluate_expression(
   #|       // retry is one-shot — a second 401 surfaces verbatim to the
   #|       // caller, no looping.
   #|       //
-  #|       // Hash primitives use Node's `node:crypto` via `require()` so
-  #|       // MD5 (RFC 7616 mandatory baseline) is available — Web Crypto's
-  #|       // SubtleCrypto omits MD5 on purpose.
+  #|       // Hash primitives use `node:crypto` so MD5 (RFC 7616 mandatory
+  #|       // baseline) is available — Web Crypto's SubtleCrypto omits MD5 on
+  #|       // purpose. The server is an ES module, which has no `require()`.
   #|       // ---------------------------------------------------------------
+  #|       const nodeCrypto = globalThis.process?.getBuiltinModule?.('node:crypto');
   #|       const digestHashHex = (algorithm, input) => {
   #|         const algoUpper = String(algorithm || 'MD5').toUpperCase().replace(/-SESS$/, '');
   #|         const nodeAlgo = algoUpper === 'SHA-256' || algoUpper === 'SHA256' ? 'sha256' : 'md5';
-  #|         return require('node:crypto').createHash(nodeAlgo).update(input).digest('hex');
+  #|         return nodeCrypto.createHash(nodeAlgo).update(input).digest('hex');
   #|       };
   #|       const parseDigestChallengeHeader = (header) => {
   #|         if (!header || !header.startsWith('Digest ')) return null;
@@ -4283,6 +4237,23 @@ extern "js" fn js_evaluate_expression(
   #|             });
   #|           } catch (_e) { /* swallow — never fail a fetch on ingest */ }
   #|         };
+  #|         // Throws unless the response lets this origin read it. Every
+  #|         // response that can reach the page has to pass, the one to a
+  #|         // Digest retry too.
+  #|         const checkCorsResponse = (response) => {
+  #|           if (isNavigation || !enforceCors || mode !== 'cors') return;
+  #|           if (!sourceOrigin || !targetOrigin || sourceOrigin === targetOrigin) return;
+  #|           const allowOrigin = response.headers.get('access-control-allow-origin');
+  #|           if (!allowOrigin || (allowOrigin !== '*' && allowOrigin !== sourceOrigin)) {
+  #|             throw new TypeError('CORS error: origin not allowed');
+  #|           }
+  #|           if (reqOptions.credentials === 'include') {
+  #|             const allowCreds = response.headers.get('access-control-allow-credentials');
+  #|             if (allowOrigin === '*' || allowCreds !== 'true') {
+  #|               throw new TypeError('CORS error: credentials not allowed');
+  #|             }
+  #|           }
+  #|         };
   #|         let digestAttempted = false;
   #|         const maybeDigestRetry = (response) => {
   #|           // One-shot: never recurse past a single retry. A persistent
@@ -4321,6 +4292,7 @@ extern "js" fn js_evaluate_expression(
   #|           };
   #|           return dispatchRaw(resolvedUrl, retryOptions)
   #|             .then(retryResponse => {
+  #|               checkCorsResponse(retryResponse);
   #|               captureInboundSetCookies(retryResponse);
   #|               retryFinish();
   #|               return retryResponse;
@@ -4332,20 +4304,7 @@ extern "js" fn js_evaluate_expression(
   #|         };
   #|         const sendActual = () => dispatchRaw(resolvedUrl, reqOptions)
   #|           .then(response => {
-  #|             if (!isNavigation && enforceCors && mode === 'cors' && sourceOrigin && targetOrigin && sourceOrigin !== targetOrigin) {
-  #|               const allowOrigin = response.headers.get('access-control-allow-origin');
-  #|               if (!allowOrigin || (allowOrigin !== '*' && allowOrigin !== sourceOrigin)) {
-  #|                 finish();
-  #|                 throw new TypeError('CORS error: origin not allowed');
-  #|               }
-  #|               if (reqOptions.credentials === 'include') {
-  #|                 const allowCreds = response.headers.get('access-control-allow-credentials');
-  #|                 if (allowOrigin === '*' || allowCreds !== 'true') {
-  #|                   finish();
-  #|                   throw new TypeError('CORS error: credentials not allowed');
-  #|                 }
-  #|               }
-  #|             }
+  #|             checkCorsResponse(response);
   #|             captureInboundSetCookies(response);
   #|             finish();
   #|             return response;
@@ -5438,20 +5397,23 @@ extern "js" fn js_evaluate_expression(
   #|     win.pageYOffset = 0;
   #|     win._listeners = {};
   #|     win.addEventListener = function(type, fn) {
-  #|       if (!this._listeners[type]) this._listeners[type] = [];
-  #|       this._listeners[type].push(fn);
+  #|       const target = this || win;
+  #|       if (!target._listeners[type]) target._listeners[type] = [];
+  #|       target._listeners[type].push(fn);
   #|     };
   #|     win.removeEventListener = function(type, fn) {
-  #|       if (!this._listeners[type]) return;
-  #|       this._listeners[type] = this._listeners[type].filter((f) => f !== fn);
+  #|       const target = this || win;
+  #|       if (!target._listeners[type]) return;
+  #|       target._listeners[type] = target._listeners[type].filter((f) => f !== fn);
   #|     };
   #|     win.dispatchEvent = function(event) {
-  #|       prepareEventForCurrentTarget(event, this);
+  #|       const target = this || win;
+  #|       prepareEventForCurrentTarget(event, target);
   #|       if (event.__retargetSuppressed) return !event.defaultPrevented;
-  #|       try { event.currentTarget = this; } catch (_e) {}
-  #|       const listeners = this._listeners[event.type] || [];
+  #|       try { event.currentTarget = target; } catch (_e) {}
+  #|       const listeners = target._listeners[event.type] || [];
   #|       for (const fn of listeners) {
-  #|         try { fn.call(this, event); } catch (_e) {}
+  #|         try { fn.call(target, event); } catch (_e) {}
   #|       }
   #|       return !event.defaultPrevented;
   #|     };
@@ -5940,6 +5902,7 @@ fn evaluate_js_with_console(
   root_ownership : Bool,
   serialization_options_json : String,
 ) -> String {
+  install_context_window_api()
   js_evaluate_expression(
     expression, capture_console, user_activation, root_ownership, serialization_options_json,
   )

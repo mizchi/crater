@@ -362,6 +362,22 @@ fn should_suppress_quirks_body_ua_top_margin(
 }
 
 ///|
+/// Rule that the UA style sheet adds for documents in quirks mode: tables do
+/// not inherit these text properties. It has no specificity and comes before
+/// every author sheet, so any author rule overrides it.
+let quirks_table_stylesheet : @css.Stylesheet = @css.parse_stylesheet(
+  ":where(table) { font-size: medium; font-weight: normal; font-style: normal; white-space: normal; text-align: start; }",
+)
+
+///|
+fn contains_table_element(elem : @html.Element) -> Bool {
+  elem.tag.to_lower() == "table" ||
+  elem.children
+  .iter()
+  .any(child => child is @html.Node::Element(e) && contains_table_element(e))
+}
+
+///|
 pub fn prepare_render_document(
   doc : @html.Document,
   ctx : RenderContext,
@@ -392,10 +408,16 @@ fn prepare_render_document_with_external_css_bundle(
   t0 : Int64,
 ) -> PreparedRenderDocument {
   let stylesheets : Array[@css.Stylesheet] = []
+  let indexed_stylesheets : Array[@css.IndexedStylesheet] = []
+  if doc.quirks_mode && contains_table_element(doc.root) {
+    stylesheets.push(quirks_table_stylesheet)
+    indexed_stylesheets.push(
+      @css.IndexedStylesheet::new(quirks_table_stylesheet),
+    )
+  }
   for stylesheet in external_bundle.stylesheets {
     stylesheets.push(stylesheet)
   }
-  let indexed_stylesheets : Array[@css.IndexedStylesheet] = []
   for indexed in external_bundle.indexed_stylesheets {
     indexed_stylesheets.push(indexed)
   }

@@ -352,13 +352,18 @@ pub fn collect_paint_commands(
     }
     let child_frame = if node.clips_content() {
       match pnode.get_clip_rect() {
-        Some((cx, cy, cw, ch)) =>
+        Some((cx, cy, cw, ch)) => {
+          // Keep the pixels whose center is inside. Rounding both edges, not
+          // the size, keeps the last pixel when the edges are fractional.
+          let left = cx.round().to_int()
+          let top = cy.round().to_int()
           node_frame.with_clip(
-            cx.to_int(),
-            cy.to_int(),
-            cw.to_int(),
-            ch.to_int(),
+            left,
+            top,
+            (cx + cw).round().to_int() - left,
+            (cy + ch).round().to_int() - top,
           )
+        }
         None => node_frame
       }
     } else {

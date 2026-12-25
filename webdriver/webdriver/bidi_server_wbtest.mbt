@@ -369,6 +369,59 @@ async test "bidi page timer exceptions stay isolated from later evaluation" {
 }
 
 ///|
+async test "bidi context window callbacks report exceptions to the page" {
+  reset_runtime_js_state()
+  let _ = evaluate_js("0")
+  set_runtime_context("window-callbacks")
+  let expr =
+    #|(async () => {
+    #|  const win = globalThis.__bidiContextWindows.get("window-callbacks");
+    #|  const seen = [];
+    #|  win.addEventListener("error", (event) => seen.push(event.message));
+    #|  const wait = () => new Promise((resolve) => win.setTimeout(resolve, 20));
+    #|  win.setTimeout((name) => { throw new Error(name); }, 0, "timeout");
+    #|  await wait();
+    #|  const id = win.setInterval(() => {
+    #|    win.clearInterval(id);
+    #|    throw new Error("interval");
+    #|  }, 1);
+    #|  await wait();
+    #|  win.queueMicrotask(() => { throw new Error("microtask"); });
+    #|  await wait();
+    #|  win.requestAnimationFrame((time) => { throw new Error("frame " + typeof time); });
+    #|  await new Promise((resolve) => win.setTimeout(resolve, 40));
+    #|  return seen.join(",");
+    #|})()
+  let promise_any = evaluate_js_async(expr)
+  let promise : @js_async.Promise[String] = promise_any.cast()
+  let json = @js_async.Promise::wait(promise)
+  assert_true(json.contains("timeout,interval,microtask,frame number"))
+}
+
+///|
+test "bidi window event methods work without a receiver" {
+  reset_runtime_js_state()
+  let _ = evaluate_js("0")
+  set_runtime_context("bare-window-events")
+  let expr =
+    #|(() => {
+    #|  "use strict";
+    #|  const { addEventListener, removeEventListener, dispatchEvent } = globalThis.window;
+    #|  const seen = [];
+    #|  const kept = (event) => seen.push("kept " + event.type);
+    #|  const removed = (event) => seen.push("removed " + event.type);
+    #|  addEventListener("ping", kept);
+    #|  addEventListener("ping", removed);
+    #|  removeEventListener("ping", removed);
+    #|  dispatchEvent({ type: "ping" });
+    #|  globalThis.window.dispatchEvent({ type: "ping" });
+    #|  return seen.join(",") + ";now=" + typeof globalThis.window.performance.now();
+    #|})()
+  let json = evaluate_js(expr)
+  assert_true(json.contains("kept ping,kept ping;now=number"))
+}
+
+///|
 async test "bidi module scripts execute for each loaded document" {
   reset_runtime_js_state()
   let _ = evaluate_js("0")
@@ -468,4 +521,25 @@ test "bidi status response uses bare websocket url when auth is disabled" {
   let body = bidi_status_response_body(config)
   assert_true(body.contains("\"authEnabled\":false"))
   assert_true(body.contains("\"webSocketUrl\":\"ws://127.0.0.1:9222\""))
+}
+
+///|
+test "bidi queueMicrotask rejects values that are not functions" {
+  reset_runtime_js_state()
+  let _ = evaluate_js("0")
+  set_runtime_context("microtask-callbacks")
+  let expr =
+    #|(() => {
+    #|  const win = globalThis.__bidiContextWindows.get("microtask-callbacks");
+    #|  const results = [];
+    #|  for (const queue of [win.queueMicrotask, globalThis.queueMicrotask]) {
+    #|    for (const value of [null, undefined, "globalThis.__ran = true", {}]) {
+    #|      try { queue(value); results.push("queued"); }
+    #|      catch (error) { results.push(error instanceof TypeError ? "TypeError" : "other"); }
+    #|    }
+    #|  }
+    #|  return [...new Set(results)].join(",") + ":" + results.length;
+    #|})()
+  let json = evaluate_js(expr)
+  assert_true(json.contains("TypeError:8"), msg=json)
 }

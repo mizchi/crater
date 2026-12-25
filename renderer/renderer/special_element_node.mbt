@@ -270,6 +270,23 @@ fn append_serialized_svg_element(
 }
 
 ///|
+/// Whether an SVG contains text or HTML. Painting from `src` leaves these out.
+fn has_svg_text_content(elem : @html.Element) -> Bool {
+  elem.children
+  .iter()
+  .any(child => {
+    match child {
+      @html.Node::Element(e) =>
+        match e.tag.to_lower() {
+          "text" | "foreignobject" => true
+          _ => has_svg_text_content(e)
+        }
+      @html.Node::Text(_) => false
+    }
+  })
+}
+
+///|
 fn inline_svg_data_uri(
   elem : @html.Element,
   style : @style.Style,
@@ -759,10 +776,17 @@ fn finalize_special_element_node(
     // path, …), dropping those children would discard the only thing
     // worth painting. Skip the measure attachment in that case so layout
     // recurses into the children. Empty SVGs (icon-style) keep the
-    // measure for intrinsic-size fallback.
+    // measure for intrinsic-size fallback. So does an SVG that only its
+    // viewBox sizes: it fills the available width whatever its children
+    // measure, so it is laid out as a leaf and painted from `src`. That needs
+    // an SVG without text, which only the children can paint.
     let has_layout_children = children.length() > 0
-    let attach_measure = !(style.display == @types.InlineBlock &&
-      has_layout_children)
+    let is_viewbox_leaf = style.width is @types.Auto &&
+      viewbox_size is Some(_) &&
+      !has_svg_text_content(elem)
+    let children = if is_viewbox_leaf { [] } else { children }
+    let attach_measure = is_viewbox_leaf ||
+      !(style.display == @types.InlineBlock && has_layout_children)
     if attach_measure {
       let measure = create_image_measure(intrinsic_width, intrinsic_height)
       let svg_node = @node.Node::new(node_id, style, children)

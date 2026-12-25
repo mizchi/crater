@@ -336,6 +336,9 @@ pub fn PaintNode::get_legacy_clip(
 }
 
 ///|
+/// The area that `clips_content` limits the children to. `overflow` clips at
+/// the padding box, so the borders stay outside it; `clip: rect()` is measured
+/// from the border box.
 pub fn PaintNode::get_clip_rect(
   self : PaintNode,
 ) -> (Double, Double, Double, Double)? {
@@ -350,7 +353,29 @@ pub fn PaintNode::get_clip_rect(
     @types.ClipRect::Auto =>
       match (self.overflow_x, self.overflow_y) {
         (@types.Visible, @types.Visible) => None
-        _ => Some((self.x, self.y, self.width, self.height))
+        _ => {
+          let {
+            border_top_width,
+            border_right_width,
+            border_bottom_width,
+            border_left_width,
+            ..
+          } = self.paint
+          Some(
+            (
+              self.x + border_left_width,
+              self.y + border_top_width,
+              @cmp.maximum(
+                0.0,
+                self.width - border_left_width - border_right_width,
+              ),
+              @cmp.maximum(
+                0.0,
+                self.height - border_top_width - border_bottom_width,
+              ),
+            ),
+          )
+        }
       }
   }
 }
