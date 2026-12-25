@@ -720,7 +720,8 @@ fn BidiProtocol::resolve_actual_paint_viewport_dimensions(
 ///|
 /// The paint tree of a rendered document. A document whose root or body has no
 /// box (`display: none`, say) paints nothing but its canvas, so it gets an
-/// empty tree of the same size.
+/// empty tree of the same size. Its node stands for no element, so it has no id
+/// or tag that a selector could match.
 fn build_document_paint_tree(
   node : @node.Node,
   layout : @layout_types.Layout,
@@ -731,8 +732,8 @@ fn build_document_paint_tree(
     node, layout, 0.0, 0.0, width, height, 0.0, 0.0,
   ).unwrap_or_else(() => {
     @paint_model.PaintNode::new(
-      "empty-document",
-      "html",
+      "",
+      "",
       0.0,
       0.0,
       width,

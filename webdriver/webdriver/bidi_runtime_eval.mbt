@@ -3129,6 +3129,9 @@ extern "js" fn js_evaluate_expression(
   #|     const nativePageQueueMicrotask = nativePageTimers.queueMicrotask || globalThis.queueMicrotask;
   #|     if (typeof nativePageQueueMicrotask === "function") {
   #|       globalThis.queueMicrotask = function(callback) {
+  #|         if (typeof callback !== "function") {
+  #|           throw new TypeError("queueMicrotask: the callback is not a function");
+  #|         }
   #|         return nativePageQueueMicrotask(wrapAsyncPageCallback(callback, []));
   #|       };
   #|     }
@@ -4234,6 +4237,23 @@ extern "js" fn js_evaluate_expression(
   #|             });
   #|           } catch (_e) { /* swallow — never fail a fetch on ingest */ }
   #|         };
+  #|         // Throws unless the response lets this origin read it. Every
+  #|         // response that can reach the page has to pass, the one to a
+  #|         // Digest retry too.
+  #|         const checkCorsResponse = (response) => {
+  #|           if (isNavigation || !enforceCors || mode !== 'cors') return;
+  #|           if (!sourceOrigin || !targetOrigin || sourceOrigin === targetOrigin) return;
+  #|           const allowOrigin = response.headers.get('access-control-allow-origin');
+  #|           if (!allowOrigin || (allowOrigin !== '*' && allowOrigin !== sourceOrigin)) {
+  #|             throw new TypeError('CORS error: origin not allowed');
+  #|           }
+  #|           if (reqOptions.credentials === 'include') {
+  #|             const allowCreds = response.headers.get('access-control-allow-credentials');
+  #|             if (allowOrigin === '*' || allowCreds !== 'true') {
+  #|               throw new TypeError('CORS error: credentials not allowed');
+  #|             }
+  #|           }
+  #|         };
   #|         let digestAttempted = false;
   #|         const maybeDigestRetry = (response) => {
   #|           // One-shot: never recurse past a single retry. A persistent
@@ -4272,6 +4292,7 @@ extern "js" fn js_evaluate_expression(
   #|           };
   #|           return dispatchRaw(resolvedUrl, retryOptions)
   #|             .then(retryResponse => {
+  #|               checkCorsResponse(retryResponse);
   #|               captureInboundSetCookies(retryResponse);
   #|               retryFinish();
   #|               return retryResponse;
@@ -4283,20 +4304,7 @@ extern "js" fn js_evaluate_expression(
   #|         };
   #|         const sendActual = () => dispatchRaw(resolvedUrl, reqOptions)
   #|           .then(response => {
-  #|             if (!isNavigation && enforceCors && mode === 'cors' && sourceOrigin && targetOrigin && sourceOrigin !== targetOrigin) {
-  #|               const allowOrigin = response.headers.get('access-control-allow-origin');
-  #|               if (!allowOrigin || (allowOrigin !== '*' && allowOrigin !== sourceOrigin)) {
-  #|                 finish();
-  #|                 throw new TypeError('CORS error: origin not allowed');
-  #|               }
-  #|               if (reqOptions.credentials === 'include') {
-  #|                 const allowCreds = response.headers.get('access-control-allow-credentials');
-  #|                 if (allowOrigin === '*' || allowCreds !== 'true') {
-  #|                   finish();
-  #|                   throw new TypeError('CORS error: credentials not allowed');
-  #|                 }
-  #|               }
-  #|             }
+  #|             checkCorsResponse(response);
   #|             captureInboundSetCookies(response);
   #|             finish();
   #|             return response;

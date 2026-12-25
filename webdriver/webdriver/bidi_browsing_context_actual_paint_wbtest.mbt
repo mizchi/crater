@@ -88,3 +88,39 @@ test "bidi live document html keeps the doctype" {
     live_html("<html><body>x</body></html><!doctype html>").has_prefix("<html"),
   )
 }
+
+///|
+test "bidi renderSelector does not match the blank page of a hidden document" {
+  let proto = BidiProtocol::new()
+  navigate_test_document(
+    proto, "<!DOCTYPE html><html style='display:none'><body>x</body></html>",
+  )
+  for selector in ["html", "body", "div", "empty-document", "#document"] {
+    ignore(
+      proto.process_message(
+        "{\"id\":4,\"method\":\"browsingContext.renderSelector\",\"params\":{\"context\":\"session-1\",\"selector\":\"\{selector}\"}}",
+      ),
+    )
+    let response = proto.take_messages()[0].to_json()
+    assert_true(response.contains("no such node"), msg=response)
+  }
+}
+
+///|
+test "bidi live document html reads many leading comments in linear time" {
+  fn live_html(source : String) -> String {
+    navigate_test_document(BidiProtocol::new(), source)
+    @protocol.extract_string_value_from_evaluate_result(
+      evaluate_js(serialize_live_document_html_expr()),
+    )
+  }
+
+  // A backtracking match takes exponential time on the page without a doctype.
+  let comments = "<!--x--> ".repeat(2000)
+  let page = "<html><body>x</body></html>"
+  assert_true(live_html(comments + page).has_prefix("<html"))
+  assert_true(
+    live_html("\{comments}<!DOCTYPE html>\{page}").has_prefix("<!DOCTYPE html>"),
+  )
+  assert_true(live_html("<!-- <!DOCTYPE html>" + page).has_prefix("<html"))
+}

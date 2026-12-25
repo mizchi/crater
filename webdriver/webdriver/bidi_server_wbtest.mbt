@@ -522,3 +522,24 @@ test "bidi status response uses bare websocket url when auth is disabled" {
   assert_true(body.contains("\"authEnabled\":false"))
   assert_true(body.contains("\"webSocketUrl\":\"ws://127.0.0.1:9222\""))
 }
+
+///|
+test "bidi queueMicrotask rejects values that are not functions" {
+  reset_runtime_js_state()
+  let _ = evaluate_js("0")
+  set_runtime_context("microtask-callbacks")
+  let expr =
+    #|(() => {
+    #|  const win = globalThis.__bidiContextWindows.get("microtask-callbacks");
+    #|  const results = [];
+    #|  for (const queue of [win.queueMicrotask, globalThis.queueMicrotask]) {
+    #|    for (const value of [null, undefined, "globalThis.__ran = true", {}]) {
+    #|      try { queue(value); results.push("queued"); }
+    #|      catch (error) { results.push(error instanceof TypeError ? "TypeError" : "other"); }
+    #|    }
+    #|  }
+    #|  return [...new Set(results)].join(",") + ":" + results.length;
+    #|})()
+  let json = evaluate_js(expr)
+  assert_true(json.contains("TypeError:8"), msg=json)
+}

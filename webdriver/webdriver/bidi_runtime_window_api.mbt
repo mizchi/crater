@@ -64,10 +64,16 @@ extern "js" fn install_context_window_api() -> Unit =
   #|     win.clearTimeout = bindNative("clearTimeout", (_id) => undefined);
   #|     win.setInterval = guardPageCallbacks(win, bindNative("setInterval", win.setTimeout));
   #|     win.clearInterval = bindNative("clearInterval", win.clearTimeout);
-  #|     win.queueMicrotask = guardPageCallbacks(
+  #|     const queueGuardedMicrotask = guardPageCallbacks(
   #|       win,
   #|       bindNative("queueMicrotask", (callback) => Promise.resolve().then(callback)),
   #|     );
+  #|     win.queueMicrotask = (callback) => {
+  #|       if (typeof callback !== "function") {
+  #|         throw new TypeError("queueMicrotask: the callback is not a function");
+  #|       }
+  #|       queueGuardedMicrotask(callback);
+  #|     };
   #|     win.requestAnimationFrame = guardPageCallbacks(
   #|       win,
   #|       bindNative("requestAnimationFrame", (callback) =>

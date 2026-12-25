@@ -607,3 +607,62 @@ async test "fetch shim skips Authorization for non-matching origin" {
   assert_true(resp.contains("<null>"))
   assert_false(resp.contains("Bearer"))
 }
+
+///|
+/// Fetch a cross-origin resource behind HTTP Digest with registered
+/// credentials. The 401 lets the page read it; `retry_origin` is what the
+/// response to the authenticated retry allows. Returns what the page sees.
+async fn fetch_with_digest_retry(retry_origin : String) -> String {
+  let proto = make_proto_with_session()
+  let _ = proto.process_message(
+    "{\"id\":2,\"method\":\"crater.setOriginCredentials\",\"params\":{\"origin\":\"http://api.example.test\",\"username\":\"user\",\"password\":\"pass\",\"context\":\"session-1\"}}",
+  )
+  let _ = proto.take_messages()
+  let setup =
+    #|globalThis.__pageUrl = 'http://localhost/';
+    #|globalThis.__setRequestSandbox({ mode: 'open' });
+    #|globalThis.__digestLog = '';
+    #|globalThis.__rawFetch = (url, options) => {
+    #|  const auth = new Headers((options || {}).headers).get('authorization') || '';
+    #|  const retry = auth.startsWith('Digest ');
+    #|  globalThis.__digestLog += retry ? 'retry;' : 'first;';
+    #|  const headers = new Headers();
+    #|  const origin = retry ? globalThis.__retryOrigin : 'http://localhost';
+    #|  if (origin) headers.set('Access-Control-Allow-Origin', origin);
+    #|  if (!retry) headers.set('WWW-Authenticate', 'Digest realm="r", nonce="n", qop="auth"');
+    #|  return Promise.resolve({
+    #|    status: retry ? 200 : 401,
+    #|    headers,
+    #|    text: () => Promise.resolve('secret'),
+    #|  });
+    #|};
+    #|globalThis.fetch('http://api.example.test/protected')
+    #|  .then((r) => { globalThis.__digestLog += 'status ' + r.status; })
+    #|  .catch((e) => { globalThis.__digestLog += e.name + ' ' + e.message; });
+    #|null
+  run_sync_in_context(
+    proto,
+    3,
+    "globalThis.__retryOrigin = '\{retry_origin}'; null",
+  )
+  run_sync_in_context(proto, 4, setup)
+  @async.sleep(20)
+  let response = read_global_string(proto, 5, "__digestLog")
+  run_sync_in_context(
+    proto, 6, "globalThis.__setRequestSandbox({ mode: 'same-origin' }); delete globalThis.__retryOrigin; null",
+  )
+  response
+}
+
+///|
+async test "fetch shim checks CORS on the response to a Digest retry" {
+  let allowed = fetch_with_digest_retry("http://localhost")
+  assert_true(allowed.contains("first;retry;status 200"), msg=allowed)
+  for origin in ["", "http://other.example.test"] {
+    let blocked = fetch_with_digest_retry(origin)
+    assert_true(
+      blocked.contains("first;retry;TypeError CORS error: origin not allowed"),
+      msg=blocked,
+    )
+  }
+}

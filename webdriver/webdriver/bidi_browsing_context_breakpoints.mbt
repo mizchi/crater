@@ -219,9 +219,23 @@ fn serialize_live_document_html_with_target_resolver_expr(
     #|    return html;
     #|  };
     #|  // Keep the doctype: without it the renderer takes the page for a quirks
-    #|  // mode document.
-    #|  const isStandardsMode = /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype\s+html\b/i.test(String(globalThis.__lastHTML || ''));
-    #|  let html = isStandardsMode ? '<!DOCTYPE html><html' : '<html';
+    #|  // mode document. Whitespace and comments may come before it. The page
+    #|  // controls this text, so step over each of them once instead of using
+    #|  // one regular expression, which could backtrack without end.
+    #|  const startsWithDoctype = (source) => {
+    #|    const skipSpace = (at) => {
+    #|      while (at < source.length && /\s/.test(source[at])) at++;
+    #|      return at;
+    #|    };
+    #|    let at = skipSpace(0);
+    #|    while (source.startsWith('<!--', at)) {
+    #|      const end = source.indexOf('-->', at + 4);
+    #|      if (end < 0) return false;
+    #|      at = skipSpace(end + 3);
+    #|    }
+    #|    return /^<!doctype\s+html\b/i.test(source.slice(at, at + 64));
+    #|  };
+    #|  let html = startsWithDoctype(String(globalThis.__lastHTML || '')) ? '<!DOCTYPE html><html' : '<html';
     #|  const htmlEl = doc.documentElement;
     #|  html += appendAttrs(htmlEl, htmlEl && htmlEl._attrs);
     #|  html += '><head';
