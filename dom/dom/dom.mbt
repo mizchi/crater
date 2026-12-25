@@ -144,6 +144,13 @@ pub fn DomTree::create_runtime_node(
 }
 
 ///|
+/// The first id that no node of the tree has had. Ids of nodes made outside the
+/// tree, for `create_runtime_node`, are free from here on.
+pub fn DomTree::next_node_id(self : DomTree) -> Int32 {
+  self.next_id
+}
+
+///|
 fn DomTree::allocate_node(self : DomTree, node : DomNode) -> NodeId {
   let id = self.next_id
   self.next_id += 1

@@ -96,35 +96,68 @@ fn parse_html_attributes(raw : String) -> Array[(String, String)] {
 }
 
 ///|
+/// Whether the tag `needle` (`<name` or `</name`, in lower case) stands at `at`.
+fn source_tag_at(lower : String, needle : String, at : Int32) -> Bool {
+  let end = at + needle.length()
+  guard end < lower.length() && lower[at:end] == needle[:] else { return false }
+  let next = char_at(lower, end)
+  next == '>' || next == '/' || is_html_attr_whitespace(next)
+}
+
+///|
+/// Find the tag `needle` from `from` on. Comments, scripts and style sheets are
+/// passed over: what looks like a tag in them is text.
+fn find_source_tag(lower : String, needle : String, from : Int32) -> Int32? {
+  let mut at = from
+  while at < lower.length() {
+    guard lower[at:].find("<") is Some(offset) else { return None }
+    at = at + offset
+    if source_tag_at(lower, needle, at) {
+      return Some(at)
+    }
+    let end_mark = if lower[at:].has_prefix("<!--") {
+      "-->"
+    } else if source_tag_at(lower, "<script", at) {
+      "</script"
+    } else if source_tag_at(lower, "<style", at) {
+      "</style"
+    } else {
+      at = at + 1
+      continue
+    }
+    guard lower[at:].find(end_mark) is Some(length) else { return None }
+    at = at + length + end_mark.length()
+  }
+  None
+}
+
+///|
 fn extract_source_html_fragment(
   html : String,
+  lower : String,
   tag : String,
 ) -> SourceHtmlFragment? {
-  let lower = html.to_lower()
   let open_needle = "<" + tag
-  match lower.find(open_needle) {
-    Some(start) => {
-      let mut open_end = start
-      while open_end < html.length() && char_at(html, open_end) != '>' {
-        open_end = open_end + 1
-      }
-      if open_end >= html.length() {
-        return None
-      }
-      let attr_source = html
-        .unsafe_substring(start=start + open_needle.length(), end=open_end)
-        .trim()
-        .to_owned()
-      let close_needle = "</" + tag + ">"
-      let inner_html = match lower.find(close_needle) {
-        Some(close_start) if close_start > open_end =>
-          html.unsafe_substring(start=open_end + 1, end=close_start)
-        _ => ""
-      }
-      Some({ attrs: parse_html_attributes(attr_source), inner_html, })
-    }
-    None => None
+  guard find_source_tag(lower, open_needle, 0) is Some(start) else {
+    return None
   }
+  let mut open_end = start
+  while open_end < html.length() && char_at(html, open_end) != '>' {
+    open_end = open_end + 1
+  }
+  if open_end >= html.length() {
+    return None
+  }
+  let attr_source = html
+    .unsafe_substring(start=start + open_needle.length(), end=open_end)
+    .trim()
+    .to_owned()
+  let inner_html = match find_source_tag(lower, "</" + tag, open_end + 1) {
+    Some(close_start) =>
+      html.unsafe_substring(start=open_end + 1, end=close_start)
+    None => ""
+  }
+  Some({ attrs: parse_html_attributes(attr_source), inner_html, })
 }
 
 ///|
@@ -441,9 +474,10 @@ fn build_dom_tree_from_source_html(html : String) -> @dom.DomTree? {
   }
   let dom = create_empty_html_dom_tree()
   let ctx = @js.JsContext::new_deferred(dom)
-  let html_fragment = extract_source_html_fragment(html, "html")
-  let head_fragment = extract_source_html_fragment(html, "head")
-  let body_fragment = extract_source_html_fragment(html, "body")
+  let lower = html.to_lower()
+  let html_fragment = extract_source_html_fragment(html, lower, "html")
+  let head_fragment = extract_source_html_fragment(html, lower, "head")
+  let body_fragment = extract_source_html_fragment(html, lower, "body")
   let body_inner_html = match body_fragment {
     Some(fragment) => fragment.inner_html
     None => html

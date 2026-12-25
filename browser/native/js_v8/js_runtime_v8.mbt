@@ -749,6 +749,7 @@ impl @js.JsRuntime for V8JsRuntime with fn execute(
     ignore(rt.eval_string("logs.length = 0; domOps.length = 0;"))
     // Serialize DomTree into JS DOM only on first execute (avoid duplicating nodes)
     if !self.dom_synced {
+      ensure_mock_document_shell(dom)
       let init_code = @js.create_dom_init_code(dom)
       match rt.eval_string(init_code) {
         Ok(_) => ()
@@ -869,6 +870,10 @@ fn populate_id_map_recursive(
         populate_id_map_recursive(dom, child, id_map)
       }
     Err(_) => ()
+  }
+  match dom.get_shadow_root(node_id) {
+    Ok(Some(shadow_root)) => populate_id_map_recursive(dom, shadow_root, id_map)
+    _ => ()
   }
 }
 
@@ -1032,7 +1037,6 @@ fn apply_dom_ops(
   ops : Array[DomOp],
   id_map : Map[Int32, @dom.NodeId],
 ) -> Unit {
-  ensure_mock_document_shell(dom, id_map)
   for op in ops {
     match op.op {
       "createElement" => {
@@ -1142,29 +1146,20 @@ fn apply_dom_ops(
 }
 
 ///|
-fn ensure_mock_document_shell(
-  dom : @dom.DomTree,
-  id_map : Map[Int32, @dom.NodeId],
-) -> Unit {
+/// Scripts always see an html and a body element. Give a DomTree without them
+/// these elements, so that what scripts add there is kept.
+fn ensure_mock_document_shell(dom : @dom.DomTree) -> Unit {
   let doc = dom.get_document()
-  if !id_map.contains(1) {
-    match dom.create_runtime_node(1, @dom.Element, tag_name="html") {
-      Ok(html) => {
-        id_map[1] = html
-        ignore(dom.append_child(doc, html))
-      }
-      Err(_) => ()
+  let html = match dom.query_selector(doc, "html") {
+    Ok(Some(html)) => html
+    _ => {
+      let html = dom.create_element("html")
+      ignore(dom.append_child(doc, html))
+      html
     }
   }
-  let html = id_map.get(1)
-  if !id_map.contains(2) {
-    match (html, dom.create_runtime_node(2, @dom.Element, tag_name="body")) {
-      (Some(html), Ok(body)) => {
-        id_map[2] = body
-        ignore(dom.append_child(html, body))
-      }
-      _ => ()
-    }
+  if !(dom.query_selector(doc, "body") is Ok(Some(_))) {
+    ignore(dom.append_child(html, dom.create_element("body")))
   }
 }
 

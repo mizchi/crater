@@ -685,3 +685,101 @@ async test "Browser sync_render_state_from_dom_tree builds accessibility tree fr
     None => panic()
   }
 }
+
+///|
+/// Load `head` and `body` as a page with declarative shadow DOM, run its scripts
+/// and give back the snapshot of the DOM.
+fn snapshot_after_scripts(head~ : String, body~ : String) -> String {
+  let browser = Browser::new(800, 600)
+  browser.set_enable_js(true)
+  browser.set_html_content(
+    "<html><head>\{head}</head><body><div id=\"host\"><template shadowrootmode=\"open\" shadowrootserializable><b>shadow</b></template></div>\{body}</body></html>",
+  )
+  let _ = browser.execute_scripts()
+  browser.dom_snapshot_html
+}
+
+///|
+test "a script on a declarative shadow DOM page adds one element and moves none" {
+  let snapshot = snapshot_after_scripts(
+    head="<title>t</title>",
+    body=(
+      #|<p>last</p><script>const p = document.createElement('p'); p.textContent = 'added'; document.body.appendChild(p);</script>
+    ),
+  )
+  inspect(
+    snapshot,
+    content=(
+      #|<html><head><title>t</title></head><body><div id="host"><template shadowrootmode="open" shadowrootserializable><b>shadow</b></template></div><p>last</p><script>const p = document.createElement('p'); p.textContent = 'added'; document.body.appendChild(p);</script><p>added</p></body></html>
+    ),
+  )
+}
+
+///|
+test "a script on a declarative shadow DOM page adds to the head and the shadow root" {
+  let snapshot = snapshot_after_scripts(
+    head="<title>t</title>",
+    body=(
+      #|<script>const s = document.createElement('style'); s.textContent = 'p{color:red}'; document.head.appendChild(s); document.getElementById('host').shadowRoot.appendChild(document.createElement('i'));</script>
+    ),
+  )
+  inspect(
+    snapshot,
+    content=(
+      #|<html><head><title>t</title><style>p{color:red}</style></head><body><div id="host"><template shadowrootmode="open" shadowrootserializable><b>shadow</b><i></i></template></div><script>const s = document.createElement('style'); s.textContent = 'p{color:red}'; document.head.appendChild(s); document.getElementById('host').shadowRoot.appendChild(document.createElement('i'));</script></body></html>
+    ),
+  )
+}
+
+///|
+test "a declarative shadow DOM page keeps the text of its scripts" {
+  let snapshot = snapshot_after_scripts(
+    head=(
+      #|<script>const page = '<body class="wrong"></body>'; if (1<page.length && 2 < 3) document.title = '&amp;';</script>
+    ),
+    body=(
+      #|<p>last</p><script>if (0<page.length) document.querySelector('p').setAttribute('title', page.length < 99 && '<b>');</script>
+    ),
+  )
+  inspect(
+    snapshot,
+    content=(
+      #|<html><head><script>const page = '<body class="wrong"></body>'; if (1<page.length && 2 < 3) document.title = '&amp;';</script></head><body><div id="host"><template shadowrootmode="open" shadowrootserializable><b>shadow</b></template></div><p title="&lt;b&gt;">last</p><script>if (0<page.length) document.querySelector('p').setAttribute('title', page.length < 99 && '<b>');</script></body></html>
+    ),
+  )
+}
+
+///|
+test "loading a declarative shadow DOM page runs none of its scripts" {
+  let browser = Browser::new(800, 600)
+  browser.set_html_content(
+    (
+      #|<html><head></head><body><div><template shadowrootmode="open"><b>shadow</b></template></div><script>document.body.appendChild(document.createElement('i'));</script></body></html>
+    ),
+  )
+  inspect(
+    browser.html_content,
+    content=(
+      #|<html><head></head><body><div><b>shadow</b></div><script>document.body.appendChild(document.createElement('i'));</script></body></html>
+    ),
+  )
+}
+
+///|
+test "running a script leaves the head of the page as it was" {
+  let browser = Browser::new(800, 600)
+  browser.set_enable_js(true)
+  browser.set_html_content(
+    "<html><head><title>t</title><style>p{color:red}</style></head><body><p>last</p></body></html>",
+  )
+  let _ = browser.execute_inline_js(
+    "const m = document.createElement('meta'); m.setAttribute('name', 'added'); document.head.appendChild(m);",
+  )
+  let _ = browser.sync_render_state_from_dom_tree()
+  inspect(
+    browser.dom_snapshot_html,
+    content=(
+      #|<html id="crater-e0"><head id="crater-e1"><title id="crater-e2">t</title><style id="crater-e3">p{color:red}</style><meta name="added"></head><body id="crater-e4"><p id="crater-e5">last</p></body></html>
+    ),
+  )
+}

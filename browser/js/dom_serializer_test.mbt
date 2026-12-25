@@ -289,3 +289,90 @@ test "create_dom_init_code preserves form-associated restore state for mock rein
     ),
   )
 }
+
+///|
+test "a second JsContext on a DOM changed by a first one adds nodes next to it" {
+  let dom = @dom.DomTree::new()
+  let html = dom.create_element("html")
+  let head = dom.create_element("head")
+  let body = dom.create_element("body")
+  let _ = dom.append_child(dom.get_document(), html)
+  let _ = dom.append_child(html, head)
+  let _ = dom.append_child(html, body)
+  let add =
+    #|const p = document.createElement('p');
+    #|p.textContent = 'p' + document.body.childNodes.length;
+    #|document.body.appendChild(p);
+    #|document.head.appendChild(document.createElement('meta'));
+    #|'ok'
+  for _ in 0..<3 {
+    let result = @js.JsContext::new(dom).execute(add)
+    inspect(result.value, content="ok")
+  }
+  inspect(
+    @js.serialize_dom_to_html(dom),
+    content="<html><head><meta><meta><meta></head><body><p>p0</p><p>p1</p><p>p2</p></body></html>",
+  )
+}
+
+///|
+test "existing nodes keep their ids and stay where they are when a JsContext starts" {
+  let dom = @dom.DomTree::new()
+  let html = dom.create_element("html")
+  let body = dom.create_element("body")
+  // Without a head, the id that a head would have belongs to another node.
+  let first = dom.create_element("i")
+  let host = dom.create_element("div")
+  let _ = dom.append_child(dom.get_document(), html)
+  let _ = dom.append_child(html, body)
+  let _ = dom.append_child(body, first)
+  let _ = dom.append_child(body, host)
+  let shadow = dom
+    .attach_shadow_with_init(host, @dom.ShadowRootInit::new(mode="open"))
+    .unwrap()
+  let inner = dom.create_element("b")
+  let _ = dom.append_child(shadow, inner)
+  let next_id = dom.next_node_id()
+  let result = @js.JsContext::new(dom).execute(
+    (
+      #|document.head.setAttribute('class', 'x');
+      #|document.body.lastChild.shadowRoot.firstChild.setAttribute('class', 'y');
+      #|[document.documentElement, document.body, document.body.firstChild].map(n => n._mockId).join(',')
+    ),
+  )
+  inspect(
+    result.value,
+    content="\{html.to_int()},\{body.to_int()},\{first.to_int()}",
+  )
+  inspect(dom.next_node_id() == next_id, content="true")
+  inspect(
+    @js.serialize_dom_to_html(dom),
+    content=(
+      #|<html><body><i></i><div><b class="y"></b></div></body></html>
+    ),
+  )
+}
+
+///|
+test "a JsContext does not run the scripts that the DOM already holds" {
+  let dom = @dom.DomTree::new()
+  let html = dom.create_element("html")
+  let body = dom.create_element("body")
+  let script = dom.create_element("script")
+  let code = "if (1 < 2 && 3 > 2) globalThis.ran = '</b>';"
+  let text = dom.create_text(code)
+  let _ = dom.append_child(dom.get_document(), html)
+  let _ = dom.append_child(html, body)
+  let _ = dom.append_child(body, script)
+  let _ = dom.append_child(script, text)
+  let result = @js.JsContext::new(dom).execute(
+    (
+      #|document.body.insertAdjacentHTML('beforeend', '<script>globalThis.ran = 1<2;</scr' + 'ipt>');
+      #|String(globalThis.ran) + '|' + document.body.lastChild.textContent
+    ),
+  )
+  inspect(result.value, content="undefined|globalThis.ran = 1<2;")
+  let expected = "<html><body><script>\{code}</script><script>globalThis.ran = 1<2;</script></body></html>"
+  assert_eq(@js.serialize_dom_to_html(dom), expected)
+  assert_eq(@js.serialize_dom_to_snapshot_html(dom), expected)
+}

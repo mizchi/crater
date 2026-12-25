@@ -333,18 +333,50 @@ fn write_snapshot_form_state_attrs(
 
 ///|
 /// Create initialization code that populates mock DOM from DomTree
-/// This builds the HTML structure (html, head, body) with actual content
+/// This builds the HTML structure (html, head, body) with actual content.
+///
+/// Afterwards every node of the mock DOM has the id of its node in the DomTree,
+/// and new nodes get ids that the DomTree has not used.
 pub fn create_dom_init_code(dom : @dom.DomTree) -> String {
   let buf = StringBuilder()
-
-  // Find body element in DomTree
-  let doc_id = dom.get_document()
-  let body_content = find_and_serialize_body(dom, doc_id)
   buf.write_string("(function() {\n")
+  let next_id = dom.next_node_id()
+  buf.write_string("  nodeIdCounter = Math.max(nodeIdCounter, \{next_id});\n")
+  let _ = write_shell_element_id(dom, buf, "document.documentElement", "html")
+  let _ = write_shell_element_id(dom, buf, "document.head", "head")
+  let body_id = write_shell_element_id(dom, buf, "document.body", "body")
   buf.write_string("  // Populate body with DomTree content\n")
-  buf.write_string(body_content)
+  match body_id {
+    Some(body_id) => serialize_body_children(dom, body_id, buf)
+    None => ()
+  }
+  // Building the mock DOM changed nothing in the DomTree.
+  buf.write_string("  domOps.length = 0;\n")
   buf.write_string("})();\n")
   buf.to_string()
+}
+
+///|
+/// Give an element that every mock document has the id of its node in the
+/// DomTree. Without such a node it gets an id of its own, so that changes to it
+/// do not end up in another node.
+fn write_shell_element_id(
+  dom : @dom.DomTree,
+  buf : StringBuilder,
+  target_expr : String,
+  tag : String,
+) -> @dom.NodeId? {
+  match dom.query_selector(dom.get_document(), tag) {
+    Ok(Some(node_id)) => {
+      let id = node_id.to_int()
+      buf.write_string("  \{target_expr}._mockId = \{id};\n")
+      Some(node_id)
+    }
+    _ => {
+      buf.write_string("  \{target_expr}._mockId = nodeIdCounter++;\n")
+      None
+    }
+  }
 }
 
 ///|
@@ -479,14 +511,16 @@ fn serialize_node_to_snapshot_html(
       }
       match dom.get_children(node_id) {
         Ok(children) =>
-          if tag.to_lower() == "style" {
-            write_style_children(dom, children, buf, child => {
-              serialize_node_to_snapshot_html(dom, child, buf)
-            })
-          } else {
-            for child in children {
-              serialize_node_to_snapshot_html(dom, child, buf)
-            }
+          match tag.to_lower() {
+            "style" =>
+              write_style_children(dom, children, buf, child => {
+                serialize_node_to_snapshot_html(dom, child, buf)
+              })
+            "script" => write_script_children(dom, children, buf)
+            _ =>
+              for child in children {
+                serialize_node_to_snapshot_html(dom, child, buf)
+              }
           }
         Err(_) => ()
       }
@@ -568,14 +602,20 @@ fn serialize_node_to_html_in_context(
         _ => shadow_host
       }
       let children = dom.get_composed_children(node_id, shadow_host~)
-      if tag.to_lower() == "style" {
-        write_style_children(dom, children, buf, child => {
-          serialize_node_to_html_in_context(dom, child, buf, child_shadow_host)
-        })
-      } else {
-        for child in children {
-          serialize_node_to_html_in_context(dom, child, buf, child_shadow_host)
-        }
+      match tag.to_lower() {
+        "style" =>
+          write_style_children(dom, children, buf, child => {
+            serialize_node_to_html_in_context(
+              dom, child, buf, child_shadow_host,
+            )
+          })
+        "script" => write_script_children(dom, children, buf)
+        _ =>
+          for child in children {
+            serialize_node_to_html_in_context(
+              dom, child, buf, child_shadow_host,
+            )
+          }
       }
       buf.write_string("</")
       buf.write_string(tag)
@@ -607,6 +647,23 @@ fn write_style_children(
     }
   }
   write_css_text(css.to_string(), buf)
+}
+
+///|
+/// Write the text of a `<script>` element as it is: like CSS it is raw text in
+/// HTML, so `a < b` must not become `a &lt; b`.
+fn write_script_children(
+  dom : @dom.DomTree,
+  children : Array[@dom.NodeId],
+  buf : StringBuilder,
+) -> Unit {
+  for child in children {
+    match dom.get_node_info(child) {
+      Ok({ node_type: @dom.Text, node_value, .. }) =>
+        buf.write_string(node_value)
+      _ => ()
+    }
+  }
 }
 
 ///|
@@ -689,59 +746,6 @@ fn escape_html_attr(s : String) -> String {
 }
 
 ///|
-/// Find body element and serialize its children
-fn find_and_serialize_body(dom : @dom.DomTree, start : @dom.NodeId) -> String {
-  let buf = StringBuilder()
-  let _ = find_body_recursive(dom, start, buf)
-  buf.to_string()
-}
-
-///|
-/// Recursively find body and serialize its content
-fn find_body_recursive(
-  dom : @dom.DomTree,
-  node_id : @dom.NodeId,
-  buf : StringBuilder,
-) -> Bool {
-  let info = dom.get_node_info(node_id)
-  guard info is Ok(info) else { return false }
-  match info.node_type {
-    @dom.Element => {
-      if info.node_name.to_lower() == "body" {
-        // Found body, serialize its children
-        serialize_body_children(dom, node_id, buf)
-        return true
-      }
-      // Continue searching in children
-      let children = dom.get_children(node_id)
-      match children {
-        Ok(children) =>
-          for child_id in children {
-            if find_body_recursive(dom, child_id, buf) {
-              return true
-            }
-          }
-        Err(_) => ()
-      }
-    }
-    @dom.Document => {
-      let children = dom.get_children(node_id)
-      match children {
-        Ok(children) =>
-          for child_id in children {
-            if find_body_recursive(dom, child_id, buf) {
-              return true
-            }
-          }
-        Err(_) => ()
-      }
-    }
-    _ => ()
-  }
-  false
-}
-
-///|
 /// Serialize body children as DOM creation code
 fn serialize_body_children(
   dom : @dom.DomTree,
@@ -773,6 +777,10 @@ fn serialize_element_to_append(
       buf.write_string("  const el_\{id} = document.createElement('\{tag}');\n")
       // Sync _mockId with DomTree node ID for proper change tracking
       buf.write_string("  el_\{id}._mockId = \{id};\n")
+      if info.node_name.to_lower() == "script" {
+        // The page runs its own scripts, not the mock DOM.
+        buf.write_string("  el_\{id}._alreadyStarted = true;\n")
+      }
 
       // Set attributes
       let attrs = dom.get_attributes(node_id)

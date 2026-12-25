@@ -122,67 +122,43 @@ fn parse_custom_states_value(value : String) -> Array[String] {
 }
 
 ///|
-/// Resolve ID to NodeId for apply_dom_ops
-/// If ID is in map, use mapped value; otherwise treat as direct DomTree NodeId
-fn resolve_dom_id(id_map : Map[Int32, @dom.NodeId], id : Int32) -> @dom.NodeId? {
-  match id_map.get(id) {
-    Some(node_id) => Some(node_id)
-    None =>
-      // ID might be a direct DomTree NodeId (from DOM initialization)
-      if id > 0 {
-        Some(@dom.NodeId::from_int(id))
-      } else {
-        None
-      }
+/// The node that an op refers to. The mock DOM and the DomTree use the same ids
+/// (see `create_dom_init_code`); 0 stands for no node.
+fn resolve_dom_id(id : Int32) -> @dom.NodeId? {
+  if id > 0 {
+    Some(@dom.NodeId::from_int(id))
+  } else {
+    None
   }
 }
 
 ///|
 /// Apply DOM operations to DomTree
 fn apply_dom_ops(dom : @dom.DomTree, ops : Array[DomOp]) -> Unit {
-  // Map mock IDs to real NodeIds
-  let id_map : Map[Int32, @dom.NodeId] = Map([])
-
-  // Pre-populate with body (id=2 in mock)
-  match dom.query_selector(dom.get_document(), "body") {
-    Ok(Some(body_id)) => id_map.set(2, body_id)
-    _ => ()
-  }
-  // Pre-populate with html (id=1 in mock)
-  match dom.query_selector(dom.get_document(), "html") {
-    Ok(Some(html_id)) => id_map.set(1, html_id)
-    _ => ()
-  }
   for op in ops {
     match op.op {
-      "createElement" =>
-        match
-          dom.create_runtime_node(op.id, @dom.Element, tag_name=op.tag_name) {
-          Ok(node_id) => id_map.set(op.id, node_id)
-          Err(_) => ()
-        }
-      "createTextNode" =>
-        match dom.create_runtime_node(op.id, @dom.Text, text_content=op.text) {
-          Ok(node_id) => id_map.set(op.id, node_id)
-          Err(_) => ()
-        }
-      "createComment" =>
-        match
-          dom.create_runtime_node(op.id, @dom.Comment, text_content=op.text) {
-          Ok(node_id) => id_map.set(op.id, node_id)
-          Err(_) => ()
-        }
-      "createDocumentFragment" =>
-        match dom.create_runtime_node(op.id, @dom.DocumentFragment) {
-          Ok(node_id) => id_map.set(op.id, node_id)
-          Err(_) => ()
-        }
+      "createElement" => {
+        let _ = dom.create_runtime_node(
+          op.id,
+          @dom.Element,
+          tag_name=op.tag_name,
+        )
+      }
+      "createTextNode" => {
+        let _ = dom.create_runtime_node(op.id, @dom.Text, text_content=op.text)
+      }
+      "createComment" => {
+        let _ = dom.create_runtime_node(
+          op.id,
+          @dom.Comment,
+          text_content=op.text,
+        )
+      }
+      "createDocumentFragment" => {
+        let _ = dom.create_runtime_node(op.id, @dom.DocumentFragment)
+      }
       "attachShadow" =>
-        match
-          (
-            resolve_dom_id(id_map, op.parent_id),
-            resolve_dom_id(id_map, op.child_id),
-          ) {
+        match (resolve_dom_id(op.parent_id), resolve_dom_id(op.child_id)) {
           (Some(host), Some(shadow_root)) => {
             let init = @dom.ShadowRootInit::new(
               mode=op.value,
@@ -202,25 +178,17 @@ fn apply_dom_ops(dom : @dom.DomTree, ops : Array[DomOp]) -> Unit {
           _ => ()
         }
       "appendChild" =>
-        match
-          (
-            resolve_dom_id(id_map, op.parent_id),
-            resolve_dom_id(id_map, op.child_id),
-          ) {
+        match (resolve_dom_id(op.parent_id), resolve_dom_id(op.child_id)) {
           (Some(parent), Some(child)) => {
             let _ = dom.append_child(parent, child)
           }
           _ => ()
         }
       "insertBefore" =>
-        match
-          (
-            resolve_dom_id(id_map, op.parent_id),
-            resolve_dom_id(id_map, op.child_id),
-          ) {
+        match (resolve_dom_id(op.parent_id), resolve_dom_id(op.child_id)) {
           (Some(parent), Some(child)) => {
             let ref_node = if op.ref_id > 0 {
-              resolve_dom_id(id_map, op.ref_id)
+              resolve_dom_id(op.ref_id)
             } else {
               None
             }
@@ -229,9 +197,9 @@ fn apply_dom_ops(dom : @dom.DomTree, ops : Array[DomOp]) -> Unit {
           _ => ()
         }
       "replaceChild" => {
-        let parent_id = resolve_dom_id(id_map, op.parent_id)
-        let new_child_id = resolve_dom_id(id_map, op.child_id)
-        let old_child_id = resolve_dom_id(id_map, op.ref_id)
+        let parent_id = resolve_dom_id(op.parent_id)
+        let new_child_id = resolve_dom_id(op.child_id)
+        let old_child_id = resolve_dom_id(op.ref_id)
         match (parent_id, new_child_id, old_child_id) {
           (Some(parent), Some(new_child), Some(old_child)) => {
             // replaceChild: insert new before old, then remove old
@@ -242,32 +210,28 @@ fn apply_dom_ops(dom : @dom.DomTree, ops : Array[DomOp]) -> Unit {
         }
       }
       "removeChild" =>
-        match
-          (
-            resolve_dom_id(id_map, op.parent_id),
-            resolve_dom_id(id_map, op.child_id),
-          ) {
+        match (resolve_dom_id(op.parent_id), resolve_dom_id(op.child_id)) {
           (Some(parent), Some(child)) => {
             let _ = dom.remove_child(parent, child)
           }
           _ => ()
         }
       "setAttribute" =>
-        match resolve_dom_id(id_map, op.id) {
+        match resolve_dom_id(op.id) {
           Some(node_id) => {
             let _ = dom.set_attribute(node_id, op.name, op.value)
           }
           None => ()
         }
       "removeAttribute" =>
-        match resolve_dom_id(id_map, op.id) {
+        match resolve_dom_id(op.id) {
           Some(node_id) => {
             let _ = dom.remove_attribute(node_id, op.name)
           }
           None => ()
         }
       "setCustomStates" =>
-        match resolve_dom_id(id_map, op.id) {
+        match resolve_dom_id(op.id) {
           Some(node_id) => {
             let _ = dom.set_custom_states(
               node_id,
@@ -277,7 +241,7 @@ fn apply_dom_ops(dom : @dom.DomTree, ops : Array[DomOp]) -> Unit {
           None => ()
         }
       "setFormValue" =>
-        match resolve_dom_id(id_map, op.id) {
+        match resolve_dom_id(op.id) {
           Some(node_id) => {
             let form_value = if op.has_name { Some(op.name) } else { None }
             let form_state_value = if op.has_value {
@@ -292,7 +256,7 @@ fn apply_dom_ops(dom : @dom.DomTree, ops : Array[DomOp]) -> Unit {
           None => ()
         }
       "setTextContent" =>
-        match resolve_dom_id(id_map, op.id) {
+        match resolve_dom_id(op.id) {
           Some(node_id) => {
             let _ = dom.set_text_content(node_id, op.value)
           }
