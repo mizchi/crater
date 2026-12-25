@@ -717,6 +717,16 @@ tests {
       "bash -lc 'set -e; test -f webdriver/webdriver/bidi_runtime_context.mbt; grep -Fq -- \"delete globalThis.__bidiFetchShimInstalled\" webdriver/webdriver/bidi_runtime_context.mbt; grep -Fq -- \"delete globalThis.__rawFetch\" webdriver/webdriver/bidi_runtime_context.mbt; grep -Fq -- \"delete globalThis.__bidiPreflightCache\" webdriver/webdriver/bidi_runtime_context.mbt; test -f webdriver/webdriver/bidi_runtime_fetch_wbtest.mbt; grep -Fq -- \"reset_runtime_js_state lets next bootstrap rebind __rawFetch to the realm fetch\" webdriver/webdriver/bidi_runtime_fetch_wbtest.mbt'"
   }
   new {
+    name = "bidi_runtime_fetch_omit_credentials_wired"
+    description =
+      "For credentials: omit, the BiDi runtime fetch shim attaches no partition cookies and no registered Authorization, does not answer Digest challenges, and stores no cookies of the response. Covered by webdriver/webdriver/bidi_runtime_fetch_credentials_wbtest.mbt."
+    tags { "bidi"; "runtime"; "fetch"; "cookies"; "auth" }
+    specRef { "bug.runtime.fetch-omit-credentials-ignored" }
+    workdir = ".."
+    cmd =
+      "bash -lc 'set -e; test -f webdriver/webdriver/bidi_runtime_eval.mbt; grep -Fq -- \"const omitCredentials = \" webdriver/webdriver/bidi_runtime_eval.mbt; test -f webdriver/webdriver/bidi_runtime_fetch_credentials_wbtest.mbt; grep -Fq -- \"fetch shim attaches no registered credentials when they are omitted\" webdriver/webdriver/bidi_runtime_fetch_credentials_wbtest.mbt; grep -Fq -- \"fetch shim ignores challenges and cookies when credentials are omitted\" webdriver/webdriver/bidi_runtime_fetch_credentials_wbtest.mbt'"
+  }
+  new {
     name = "bidi_origin_authorization_injection_wired"
     description =
       "The BiDi runtime accepts crater.setOriginAuthorization / clearOriginAuthorization / listOriginAuthorizations commands, normalizes origins, redacts header values in Show output and list responses, and attaches Authorization headers to outgoing fetches for matching origins via the __bidiResolveAuth bridge. Caller-supplied Authorization survives."

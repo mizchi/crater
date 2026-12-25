@@ -1081,6 +1081,16 @@ scenarios {
     reviewStatus = "approved"
     contributes { "goal.protocol-compat" }
   }
+  new {
+    id = "bug.runtime.fetch-omit-credentials-ignored"
+    name = "Runtime fetch ignores credentials omit"
+    description =
+      "A page fetch with credentials: omit still carried the partition cookies and the Authorization registered for the origin, answered a Digest challenge with registered credentials, and stored the Set-Cookie headers of the response. Fixed: the fetch shim skips all four for omit, as browsers do. Headers that the page sets itself still go out. The default mode keeps attaching registered credentials to cross-origin requests, which the driver commands crater.setOriginAuthorization and crater.setOriginCredentials rely on. Source: review of PR #357. Covered by webdriver/webdriver/bidi_runtime_fetch_credentials_wbtest.mbt and tests/auth-flow-via-bidi.test.ts."
+    tags { "runtime"; "fetch"; "cookies"; "auth"; "bidi"; "bug" }
+    severity = "major"
+    reviewStatus = "approved"
+    contributes { "goal.dom-compat"; "goal.protocol-compat" }
+  }
   // -- Protocol: BiDi origin-Authorization injection (Phase 7) -----------------
   new {
     id = "protocol.bidi-origin-authorization-injection"

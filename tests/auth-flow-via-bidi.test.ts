@@ -568,6 +568,18 @@ test.describe("auth flow via BiDi (Cookie + Authorization coexistence)", () => {
       ).toContain(`session=${SESSION_ID}`);
       // secretlint-disable-next-line @secretlint/secretlint-rule-pattern
       expect(echoBody.authorization).toBe("Bearer test-jwt-token");
+
+      // The same request with `credentials: "omit"` must carry neither.
+      const omitted = await session.script.evaluate<string>({
+        expression: `(async () => {
+          const r = await fetch(${JSON.stringify(`${fixture.apiUrl}/api/echo-auth`)}, {
+            credentials: 'omit',
+          });
+          return await r.text();
+        })()`,
+        awaitPromise: true,
+      });
+      expect(JSON.parse(omitted)).toEqual({ cookie: null, authorization: null });
     } finally {
       try {
         fixture.forgetSession(SESSION_ID);
