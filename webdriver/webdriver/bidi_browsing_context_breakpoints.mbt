@@ -218,7 +218,10 @@ fn serialize_live_document_html_with_target_resolver_expr(
     #|    html += '</' + tag + '>';
     #|    return html;
     #|  };
-    #|  let html = '<html';
+    #|  // Keep the doctype: without it the renderer takes the page for a quirks
+    #|  // mode document.
+    #|  const isStandardsMode = /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype\s+html\b/i.test(String(globalThis.__lastHTML || ''));
+    #|  let html = isStandardsMode ? '<!DOCTYPE html><html' : '<html';
     #|  const htmlEl = doc.documentElement;
     #|  html += appendAttrs(htmlEl, htmlEl && htmlEl._attrs);
     #|  html += '><head';

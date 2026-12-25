@@ -84,8 +84,7 @@ fn BidiProtocol::resolve_capture_screenshot_data(
     _ => ()
   }
 
-  match
-    self.try_resolve_actual_capture_screenshot_data(request_id, ctx_id, params) {
+  match self.try_resolve_actual_capture_screenshot_data(ctx_id, params) {
     Some(data) => return Some(data)
     None => ()
   }

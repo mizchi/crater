@@ -718,15 +718,39 @@ fn BidiProtocol::resolve_actual_paint_viewport_dimensions(
 }
 
 ///|
+/// The paint tree of a rendered document. A document whose root or body has no
+/// box (`display: none`, say) paints nothing but its canvas, so it gets an
+/// empty tree of the same size.
+fn build_document_paint_tree(
+  node : @node.Node,
+  layout : @layout_types.Layout,
+  width : Double,
+  height : Double,
+) -> @paint_model.PaintNode {
+  @tui_paint_viewport.from_node_and_layout_with_viewport_rect(
+    node, layout, 0.0, 0.0, width, height, 0.0, 0.0,
+  ).unwrap_or_else(() => {
+    @paint_model.PaintNode::new(
+      "empty-document",
+      "html",
+      0.0,
+      0.0,
+      width,
+      height,
+      @paint_model.PaintProperties::default(),
+      [],
+    )
+  })
+}
+
+///|
 fn BidiProtocol::build_actual_paint_frame(
   self : BidiProtocol,
-  request_id : Int32,
   ctx_id : String,
   html : String,
   origin~ : String = "viewport",
-  send_errors~ : Bool = true,
   measure_visual~ : Bool = false,
-) -> PaintCaptureFrame? {
+) -> PaintCaptureFrame {
   ensure_paint_provider_initialized()
   let (viewport_width, viewport_height) = self.resolve_actual_paint_viewport_dimensions(
     ctx_id,
@@ -748,27 +772,12 @@ fn BidiProtocol::build_actual_paint_frame(
   } else {
     (viewport_width, viewport_height)
   }
-  let paint_node = match
-    @tui_paint_viewport.from_node_and_layout_with_viewport_rect(
-      node,
-      layout,
-      0.0,
-      0.0,
-      width.to_double(),
-      height.to_double(),
-      0.0,
-      0.0,
-    ) {
-    Some(node) => node
-    None => {
-      if send_errors {
-        self.send_error(
-          request_id, "unknown error", "Failed to build paint tree for current context",
-        )
-      }
-      return None
-    }
-  }
+  let paint_node = build_document_paint_tree(
+    node,
+    layout,
+    width.to_double(),
+    height.to_double(),
+  )
   let t2 = js_now_ms()
   let (fb, palette) = @tui_paint_export.raster_to_framebuffer(
     paint_node,
@@ -782,7 +791,7 @@ fn BidiProtocol::build_actual_paint_frame(
     None
   }
   let t3 = js_now_ms()
-  Some({
+  {
     width,
     height,
     framebuffer: fb,
@@ -797,7 +806,7 @@ fn BidiProtocol::build_actual_paint_frame(
     },
     visual,
     paint_node,
-  })
+  }
 }
 
 ///|
@@ -885,17 +894,7 @@ fn BidiProtocol::resolve_capture_paint_data(
     Some(String(html)) => html
     _ => capture_current_paint_html()
   }
-  let frame = match
-    self.build_actual_paint_frame(
-      request_id,
-      ctx_id,
-      html,
-      send_errors=true,
-      measure_visual=true,
-    ) {
-    Some(frame) => frame
-    None => return None
-  }
+  let frame = self.build_actual_paint_frame(ctx_id, html, measure_visual=true)
   let visual = match frame.visual {
     Some(visual) => visual
     None =>
@@ -1049,18 +1048,12 @@ fn BidiProtocol::resolve_render_selector(
   // and the framebuffer from the same paint tree keeps them in one coordinate
   // space.
   let html = capture_current_paint_html()
-  let frame = match
-    self.build_actual_paint_frame(
-      request_id,
-      ctx_id,
-      html,
-      origin="document",
-      send_errors=true,
-      measure_visual=false,
-    ) {
-    Some(frame) => frame
-    None => return None
-  }
+  let frame = self.build_actual_paint_frame(
+    ctx_id,
+    html,
+    origin="document",
+    measure_visual=false,
+  )
   let (bx, by, bw, bh) = match
     paint_node_find_rect(frame.paint_node, selector) {
     Some(rect) => rect
@@ -1100,7 +1093,6 @@ fn BidiProtocol::resolve_render_selector(
 ///|
 fn BidiProtocol::try_resolve_actual_capture_screenshot_data(
   self : BidiProtocol,
-  request_id : Int32,
   ctx_id : String,
   params : Map[String, Json],
 ) -> String? {
@@ -1115,18 +1107,12 @@ fn BidiProtocol::try_resolve_actual_capture_screenshot_data(
     Some(String("document")) => "document"
     _ => "viewport"
   }
-  let frame = match
-    self.build_actual_paint_frame(
-      request_id,
-      ctx_id,
-      html,
-      origin~,
-      send_errors=false,
-      measure_visual=false,
-    ) {
-    Some(frame) => frame
-    None => return None
-  }
+  let frame = self.build_actual_paint_frame(
+    ctx_id,
+    html,
+    origin~,
+    measure_visual=false,
+  )
   let t_encode0 = js_now_ms()
   let data = @tui_paint_png.framebuffer_to_png_base64(
     frame.framebuffer,
@@ -1243,23 +1229,12 @@ fn BidiProtocol::resolve_capture_paint_tree(
   } else {
     (width, height)
   }
-  let paint_node = match
-    @tui_paint_viewport.from_node_and_layout_with_viewport_rect(
-      node,
-      layout,
-      0.0,
-      0.0,
-      paint_width.to_double(),
-      paint_height.to_double(),
-      0.0,
-      0.0,
-    ) {
-    Some(node) => node
-    None => {
-      self.send_error(request_id, "unknown error", "Failed to build paint tree")
-      return None
-    }
-  }
+  let paint_node = build_document_paint_tree(
+    node,
+    layout,
+    paint_width.to_double(),
+    paint_height.to_double(),
+  )
   let json_str = @tui_paint_export.to_json_string(paint_node)
   Some(
     @rendering.capture_paint_tree_to_json(paint_width, paint_height, json_str),

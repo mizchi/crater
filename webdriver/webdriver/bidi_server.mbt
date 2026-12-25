@@ -245,6 +245,26 @@ fn bidi_status_response_body(config : BidiServerConfig) -> String {
 }
 
 ///|
+/// A promise that a page rejects and never handles would end the server
+/// process and every session with it. Record it as a page error instead.
+/// Pages replace the global event functions, so this listens on `process`.
+extern "js" fn install_page_rejection_handler() -> Unit =
+  #| () => {
+  #|   const process = globalThis.process;
+  #|   if (!process || typeof process.on !== "function") return;
+  #|   if (globalThis.__bidiRejectionHandlerInstalled) return;
+  #|   globalThis.__bidiRejectionHandlerInstalled = true;
+  #|   process.on("unhandledRejection", (reason) => {
+  #|     if (!globalThis.__bidiPageErrors) globalThis.__bidiPageErrors = [];
+  #|     let description = "unknown error";
+  #|     // Pages can reject with values that have no string form.
+  #|     try { description = String(reason); } catch (_stringError) {}
+  #|     globalThis.__bidiPageErrors.push(description);
+  #|     console.error("[bidi] unhandled promise rejection:", description);
+  #|   });
+  #| }
+
+///|
 /// Start the BiDi server using Deno.serve
 pub fn BidiServer::start(self : BidiServer) -> Unit {
   let d = @deno.deno()
@@ -278,6 +298,7 @@ pub fn BidiServer::start(self : BidiServer) -> Unit {
 
   // Call Deno.serve with options and handler
   self.server = Some(d.as_any()._call("serve", [opts, @core.any(handler)]))
+  install_page_rejection_handler()
 }
 
 ///|
