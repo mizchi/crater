@@ -102,6 +102,35 @@ test "PaintNode with legacy clip rect" {
 }
 
 ///|
+test "PaintNode overflow clip rect excludes the borders" {
+  fn clip_rect(border : Double) {
+    let paint = {
+      ..@paint.PaintProperties::default(),
+      border_top_width: border,
+      border_right_width: border * 2.0,
+      border_bottom_width: border * 3.0,
+      border_left_width: border * 4.0,
+    }
+    @paint.PaintNode::new(
+      "test",
+      "div",
+      10.0,
+      20.0,
+      100.0,
+      50.0,
+      paint,
+      [],
+      overflow_x=@types.Hidden,
+      overflow_y=@types.Hidden,
+    ).get_clip_rect()
+  }
+
+  debug_inspect(clip_rect(2.0), content="Some((18, 22, 88, 42))")
+  // Borders larger than the box leave nothing to paint in.
+  debug_inspect(clip_rect(30.0), content="Some((130, 50, 0, 0))")
+}
+
+///|
 test "PaintNode legacy clip values" {
   let node = @paint.PaintNode::new(
     "test",

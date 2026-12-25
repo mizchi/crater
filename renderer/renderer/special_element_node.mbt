@@ -759,10 +759,14 @@ fn finalize_special_element_node(
     // path, …), dropping those children would discard the only thing
     // worth painting. Skip the measure attachment in that case so layout
     // recurses into the children. Empty SVGs (icon-style) keep the
-    // measure for intrinsic-size fallback.
+    // measure for intrinsic-size fallback. So does an SVG that only its
+    // viewBox sizes: it fills the available width whatever its children
+    // measure, and is painted from `src`, so it is laid out as a leaf.
     let has_layout_children = children.length() > 0
-    let attach_measure = !(style.display == @types.InlineBlock &&
-      has_layout_children)
+    let sized_by_viewbox = style.width is @types.Auto && viewbox_size is Some(_)
+    let children = if sized_by_viewbox { [] } else { children }
+    let attach_measure = sized_by_viewbox ||
+      !(style.display == @types.InlineBlock && has_layout_children)
     if attach_measure {
       let measure = create_image_measure(intrinsic_width, intrinsic_height)
       let svg_node = @node.Node::new(node_id, style, children)

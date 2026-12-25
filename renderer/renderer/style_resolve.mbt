@@ -590,6 +590,7 @@ fn compute_ua_default_style(tag : String) -> @style.Style {
         ..default_style,
         display: @types.Table,
         border_spacing: 2.0,
+        border_spacing_vertical: 2.0,
       }
     "tr" => { ..default_style, display: @types.TableRow, }
     "td" =>
@@ -639,6 +640,47 @@ fn compute_ua_default_style(tag : String) -> @style.Style {
         default_style
       }
   }
+}
+
+///|
+/// Browsers use 13px, not 16px, as the default size of the generic `monospace`
+/// family, and scale the other size keywords with it.
+let monospace_keyword_size_ratio : Double = 13.0 / 16.0
+
+///|
+fn is_absolute_font_size_keyword(value : String) -> Bool {
+  match value.trim().to_lower() {
+    "xx-small"
+    | "x-small"
+    | "small"
+    | "medium"
+    | "large"
+    | "x-large"
+    | "xx-large" => true
+    _ => false
+  }
+}
+
+///|
+/// Whether the winning `font-size` declaration of an element is a size keyword.
+fn font_size_is_keyword(
+  cascaded : @css.CascadedValues?,
+  inline_css : String?,
+) -> Bool {
+  let mut value = match cascaded {
+    Some(values) => values.get_value("font-size")
+    None => None
+  }
+  match inline_css {
+    Some(css) =>
+      for declaration in parse_inline_declarations_cached(css) {
+        if declaration.0.to_lower() == "font-size" {
+          value = Some(declaration.1)
+        }
+      }
+    None => ()
+  }
+  value is Some(value) && is_absolute_font_size_keyword(value)
 }
 
 ///|
@@ -944,6 +986,7 @@ fn apply_cascaded_to_style(
     style.font_weight = ua_style.font_weight
   }
   style.border_spacing = ua_style.border_spacing
+  style.border_spacing_vertical = ua_style.border_spacing_vertical
   style.border_collapse = ua_style.border_collapse
   style.text_decoration_underline = ua_style.text_decoration_underline
   style.text_decoration_line_through = ua_style.text_decoration_line_through
@@ -1231,6 +1274,13 @@ fn apply_cascaded_to_style(
         parent_style,
       )
     None => ()
+  }
+  if style.font_family.trim().to_lower() == "monospace" &&
+    font_size_is_keyword(cascaded, inline_css) {
+    style.font_size = style.font_size * monospace_keyword_size_ratio
+    if !author_line_height_present {
+      style.line_height = style.line_height * monospace_keyword_size_ratio
+    }
   }
   style = apply_browser_normal_line_height_if_needed(
     style, parent_style, author_line_height_present,

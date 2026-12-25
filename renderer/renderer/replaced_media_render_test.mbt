@@ -862,6 +862,51 @@ test "svg_viewbox_auto_size_uses_available_inline_size" {
 }
 
 ///|
+test "svg_viewbox_auto_size_ignores_its_children" {
+  // Browsers size these from the viewBox and the available width; what is
+  // drawn inside does not matter.
+  fn svg_box(open : String, svg_attrs : String, children : String) -> String {
+    let html_str = "<!DOCTYPE html><body style=\"margin:0\">\{open}<svg id=\"target\" viewBox=\"0 0 200 80\" \{svg_attrs}>\{children}</svg>"
+    let ctx = {
+      ..@renderer.RenderContext::default(),
+      viewport_width: 320.0,
+      viewport_height: 200.0,
+    }
+    fn find(layout : @layout_types.Layout) -> String? {
+      if layout.id == "svg#target" {
+        return Some("\{layout.width}x\{layout.height}")
+      }
+      for child in layout.children {
+        if find(child) is Some(found) {
+          return Some(found)
+        }
+      }
+      None
+    }
+
+    find(@renderer.render(html_str, ctx)).unwrap_or("missing")
+  }
+
+  let path = "<path d=\"M0 0h200v80h-200z\"/>"
+  for
+    children in [
+      "", path, "<g><rect width=\"200\" height=\"80\"/></g>", "<rect width=\"5\" height=\"5\"/>",
+    ] {
+    assert_eq(svg_box("", "", children), "320x128")
+    assert_eq(svg_box("<div style=\"width:200px\">", "", children), "200x80")
+    assert_eq(
+      svg_box("<div style=\"display:flex;width:200px\">", "", children),
+      "200x80",
+    )
+  }
+  // A given height or limit decides through the ratio.
+  inspect(svg_box("", "style=\"height:40px\"", path), content="100x40")
+  inspect(svg_box("", "height=\"40\"", path), content="100x40")
+  inspect(svg_box("", "style=\"max-height:40px\"", path), content="100x40")
+  inspect(svg_box("", "style=\"max-width:100px\"", path), content="100x40")
+}
+
+///|
 test "svg_root_with_css_size_keeps_svg_children" {
   let html_str =
     #|<!DOCTYPE html>

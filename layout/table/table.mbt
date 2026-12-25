@@ -967,15 +967,42 @@ fn should_use_child_extent_for_cell_content(cell : @node.Node) -> Bool {
 }
 
 ///|
+fn is_percentage_height(height : @types.Dimension) -> Bool {
+  match height {
+    @types.Percent(_) | @types.Calc(_, _) | @types.MathFn(_, _) => true
+    _ => false
+  }
+}
+
+///|
+/// Whether any box that has the cell as its containing block takes its height
+/// from the height of the cell.
+fn has_percentage_height_content(children : Array[@node.Node]) -> Bool {
+  children
+  .iter()
+  .any(child => {
+    let style = child.style
+    is_percentage_height(style.height) ||
+    is_percentage_height(style.min_height) ||
+    is_percentage_height(style.max_height) ||
+    (
+      (style.display is @types.Inline || style.display is @types.Contents) &&
+      has_percentage_height_content(child.children)
+    )
+  })
+}
+
+///|
 fn child_layout_extent_bounds(
   children : Array[@layout_types.Layout],
   table_layouts_only~ : Bool = false,
+  include_text~ : Bool = false,
 ) -> (Double, Double, Bool) {
   let mut top = 0.0
   let mut bottom = 0.0
   let mut saw_box = false
   for child in children {
-    if @node.str_has_prefix(child.id, "#text") {
+    if !include_text && @node.str_has_prefix(child.id, "#text") {
       continue
     }
     if table_layouts_only && !is_table_container_layout_id(child.id) {
@@ -1050,6 +1077,42 @@ fn table_cell_content_children_for_layout(
 }
 
 ///|
+priv struct CellLayout {
+  layout : @layout_types.Layout
+  /// Height that the content needs with padding and border, before the height
+  /// of the cell or of the row stretches it. Vertical alignment uses this.
+  content_height : Double
+  /// For each child of `layout`, whether `top` or `bottom` places it, so that
+  /// vertical alignment must not move it.
+  has_block_inset : Array[Bool]
+}
+
+///|
+/// For each layout in `layouts`, whether it belongs to an out-of-flow node of
+/// `nodes` with `top` or `bottom`. Both are in document order.
+fn block_inset_flags(
+  layouts : Array[@layout_types.Layout],
+  nodes : Array[@node.Node],
+) -> Array[Bool] {
+  let flags : Array[Bool] = []
+  let mut next = 0
+  for layout in layouts {
+    let mut flag = false
+    for i = next; i < nodes.length(); i = i + 1 {
+      if nodes[i].id == layout.id {
+        let style = nodes[i].style
+        flag = style.position is (@types.Absolute | @types.Fixed) &&
+          !(style.inset.top is @types.Auto && style.inset.bottom is @types.Auto)
+        next = i + 1
+        break
+      }
+    }
+    flags.push(flag)
+  }
+  flags
+}
+
+///|
 /// Layout a single table cell
 /// border_collapse: whether border-collapse is enabled (borders included in cell dimensions)
 fn layout_cell(
@@ -1058,7 +1121,7 @@ fn layout_cell(
   ctx : @layout_types.LayoutContext,
   border_collapse : Bool,
   dispatch : @node.DispatchFn,
-) -> @layout_types.Layout {
+) -> CellLayout {
   let style = cell.style
   let parent_width = ctx.available_width
   let margin = @types.resolve_rect(style.margin, parent_width)
@@ -1119,14 +1182,26 @@ fn layout_cell(
   let content_children = table_cell_content_children_for_layout(
     cell, block_only_content,
   )
+  // Percentage heights need a definite height to resolve against. Otherwise the
+  // wrapper keeps its own height, which tells how tall the content really is.
+  let wrapper_height : Double? = if has_percentage_height_content(
+      content_children,
+    ) {
+    content_height_for_percent
+  } else {
+    None
+  }
   let anon_content_style : @style.Style = {
     ..style,
     display: @types.Block,
     width: @types.Auto,
-    height: match content_height_for_percent {
+    height: match wrapper_height {
       Some(h) => @types.Length(h)
       None => @types.Auto
     },
+    min_height: @types.Auto,
+    max_height: @types.Auto,
+    // `min-height` and `max-height` do not apply to table cells.
     margin: zero_dim_rect,
     padding: zero_dim_rect,
     border: zero_dim_rect,
@@ -1156,6 +1231,16 @@ fn layout_cell(
       max(0.0, child_extent_bottom - content_top_adjust)
     } else {
       content_layout.height
+    }
+  } else if wrapper_height is Some(_) {
+    let (_, bottom, saw_content) = child_layout_extent_bounds(
+      content_layout.children,
+      include_text=true,
+    )
+    if saw_content {
+      max(0.0, bottom)
+    } else {
+      0.0
     }
   } else {
     content_layout.height
@@ -1216,7 +1301,7 @@ fn layout_cell(
     }
     normalized_child_layouts.push({ ..child_layout, y: normalized_y, })
   }
-  {
+  let layout : @layout_types.Layout = {
     id: cell.id,
     x: 0.0, // Will be positioned by row layout
     y: 0.0,
@@ -1231,6 +1316,11 @@ fn layout_cell(
     scroll_height: 0.0,
     children: normalized_child_layouts,
     text: cell.text,
+  }
+  {
+    layout,
+    content_height: total_height,
+    has_block_inset: block_inset_flags(child_layouts, content_children),
   }
 }
 
@@ -1284,6 +1374,7 @@ fn layout_row(
   let cell_layouts : Array[@layout_types.Layout] = []
   let cell_vertical_aligns : Array[@style.VerticalAlign] = []
   let cell_content_heights : Array[Double] = []
+  let cell_block_insets : Array[Array[Bool]] = []
   let mut x_offset = padding.left + border.left
   let mut max_height = 0.0
   let mut col_index = 0
@@ -1355,7 +1446,7 @@ fn layout_row(
       prev_cell_right_border = cell_border.right
       prev_cell_right_style = child.style.border_style.right
     }
-    let cell_layout = layout_cell(
+    let { layout: cell_layout, content_height, has_block_inset, } = layout_cell(
       child, cell_width, cell_ctx, border_collapse, dispatch,
     )
     // Apply position: relative offset for cells
@@ -1378,7 +1469,8 @@ fn layout_row(
     // Flattening too early makes descendants inherit row height incorrectly.
     cell_layouts.push(positioned_cell)
     cell_vertical_aligns.push(child.style.vertical_align)
-    cell_content_heights.push(cell_layout.height)
+    cell_content_heights.push(content_height)
+    cell_block_insets.push(has_block_inset)
   }
 
   // Calculate row width
@@ -1455,11 +1547,15 @@ fn layout_row(
     }
     // Shift children down by valign_offset
     let shifted_children : Array[@layout_types.Layout] = []
-    for child_layout in layout.children {
-      shifted_children.push({
-        ..child_layout,
-        y: child_layout.y + valign_offset,
-      })
+    for j, child_layout in layout.children {
+      if cell_block_insets[i][j] {
+        shifted_children.push(child_layout)
+      } else {
+        shifted_children.push({
+          ..child_layout,
+          y: child_layout.y + valign_offset,
+        })
+      }
     }
     final_cell_layouts.push({
       ..layout,
