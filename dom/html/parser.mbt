@@ -882,15 +882,41 @@ pub fn parse_document(html : String) -> Document {
 }
 
 ///|
+/// Whether `text` contains `needle` in any ASCII case. `needle` has to be in lower
+/// case. Unlike `text.to_lower().contains(needle)`, this copies nothing, which
+/// matters for the source of a whole page.
+pub fn contains_ignore_ascii_case(text : String, needle : String) -> Bool {
+  let last_start = text.length() - needle.length()
+  for start in 0..<=last_start {
+    let mut i = 0
+    while i < needle.length() && ascii_lower_unit(text[start + i]) == needle[i] {
+      i = i + 1
+    }
+    if i == needle.length() {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn ascii_lower_unit(unit : UInt16) -> UInt16 {
+  if unit is ('A'..<='Z') {
+    unit + 32
+  } else {
+    unit
+  }
+}
+
+///|
 /// Remove noscript content for resource extraction in scripting-enabled mode.
 ///
-/// Lowercase once and use the native (allocation-free) substring search to skip
-/// the rebuild entirely for documents without a `<noscript>` element (the common
-/// case). The manual char-by-char `find_substring` scan this replaces allocated
-/// per character on the wasm backend and dominated parse allocation.
+/// Documents without a `<noscript>` element (the common case) are returned as they
+/// are, before anything is allocated. The others are lowercased once, to use the
+/// native substring search.
 fn strip_noscript_blocks(html : String) -> String {
+  guard contains_ignore_ascii_case(html, "<noscript") else { return html }
   let lower = html.to_lower()
-  guard lower.contains("<noscript") else { return html }
   let mut pos = 0
   let buf = StringBuilder()
   while pos < html.length() {
@@ -993,24 +1019,14 @@ fn extract_text_content(elem : Element) -> String {
 /// Find substring position in string, starting from a given offset
 /// Returns -1 if not found
 fn find_substring(s : String, needle : String, from : Int32) -> Int32 {
-  let slen = s.length()
   let nlen = needle.length()
-  if nlen == 0 || from + nlen > slen {
+  if nlen == 0 || from + nlen > s.length() {
     return -1
   }
-  for i = from; i <= slen - nlen; i = i + 1 {
-    let mut matched = true
-    for j = 0; j < nlen; j = j + 1 {
-      if s[i + j].to_int() != needle[j].to_int() {
-        matched = false
-        break
-      }
-    }
-    if matched {
-      return i
-    }
+  match s[from:].find(needle) {
+    Some(offset) => from + offset
+    None => -1
   }
-  -1
 }
 
 ///|
@@ -1032,10 +1048,18 @@ pub fn extract_stylesheet_links(html : String) -> Array[String] {
   let links : Array[String] = []
   let len = html.length()
   let mut pos = 0
+  let mut link_pos_lower = 0
+  let mut link_pos_upper = 0
   while pos < len {
-    // Find <link (case insensitive - check both)
-    let link_pos_lower = find_substring(html, "<link", pos)
-    let link_pos_upper = find_substring(html, "<LINK", pos)
+    // Find <link (case insensitive - check both). A hit that is still ahead of
+    // `pos` stays valid, and a miss stays a miss: searching again for each link
+    // would rescan the whole document for the spelling it does not use.
+    if link_pos_lower >= 0 && link_pos_lower <= pos {
+      link_pos_lower = find_substring(html, "<link", pos)
+    }
+    if link_pos_upper >= 0 && link_pos_upper <= pos {
+      link_pos_upper = find_substring(html, "<LINK", pos)
+    }
     let link_pos = if link_pos_lower < 0 {
       link_pos_upper
     } else if link_pos_upper < 0 {
@@ -1082,12 +1106,12 @@ fn extract_href_from_tag(tag : String) -> String? {
   }
   let quote_char = tag[after_href].to_int().unsafe_to_char()
   if quote_char != '"' && quote_char != '\'' {
-    // Unquoted href - find next whitespace or >
+    // Unquoted href - find next whitespace or >. A slash belongs to the value.
     let start = after_href
     let mut end = start
     while end < tag.length() {
       let c = tag[end].to_int().unsafe_to_char()
-      if c == ' ' || c == '\t' || c == '>' || c == '/' {
+      if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '>' {
         break
       }
       end += 1

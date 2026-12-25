@@ -371,6 +371,30 @@ test "Browser init_js_execution preserves declarative shadow DOM from source HTM
 }
 
 ///|
+test "style text that looks like a tag survives loading the DOM snapshot" {
+  let dom = create_empty_html_dom_tree()
+  let _ = @js.JsContext::new(dom).execute(
+    (
+      #|const style = document.createElement('style');
+      #|style.textContent = '/* <body> */ p::before{content:"</style></body>"}';
+      #|document.head.append(style);
+      #|const host = document.createElement('div');
+      #|host.attachShadow({ mode: 'open', serializable: true }).append('shadow');
+      #|const last = document.createElement('p');
+      #|last.textContent = 'last';
+      #|document.body.append(host, last);
+    ),
+  )
+  let browser = Browser::new(800, 600, terminal_cols=40)
+  browser.set_html_content(@js.serialize_dom_to_snapshot_html(dom))
+  let text = browser.render_text_full_page()
+  debug_inspect(
+    (text.contains("shadow"), text.contains("</style></body>last")),
+    content="(true, true)",
+  )
+}
+
+///|
 async test "Browser activate_at navigates shadow link from initial HTML" {
   let browser = Browser::new(800, 600)
   let target_url = "data:text/html,%3Cp%20id%3D%22after%22%3Eshadow-done%3C/p%3E"

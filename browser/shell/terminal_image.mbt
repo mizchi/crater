@@ -127,13 +127,31 @@ fn Browser::cache_image_data(
 }
 
 ///|
+/// Images whose response bodies are held at the same time. Bodies wait here
+/// until their batch is complete, outside the budget of the image cache.
+const MAX_PENDING_IMAGE_BODIES : Int32 = 32
+
+///|
 /// Prefetch images from HTML and cache rendered kitty graphics data
 async fn Browser::prefetch_images(self : Browser) -> Unit {
   if self.html_content.length() == 0 {
     return
   }
-  let srcs = extract_img_srcs(self.html_content)
-  for src in srcs {
+  let pending = self.images_to_fetch()
+  if !self.load_images || pending.is_empty() {
+    return
+  }
+  for images in pending.chunks(MAX_PENDING_IMAGE_BODIES) {
+    self.prefetch_image_batch(images.to_owned())
+  }
+}
+
+///|
+/// Cache the `data:` images of the page, and list the others that are not cached
+/// yet as (src attribute, absolute URL), each once.
+fn Browser::images_to_fetch(self : Browser) -> Array[(String, String)] {
+  let pending : Map[String, String] = Map([])
+  for src in extract_img_srcs(self.html_content) {
     if self.image_cache.contains(src) {
       continue
     }
@@ -144,25 +162,27 @@ async fn Browser::prefetch_images(self : Browser) -> Unit {
       continue
     }
     let abs_url = resolve_url(self.current_url, src)
-    if abs_url.length() == 0 {
-      continue
+    if abs_url.length() > 0 {
+      pending[src] = abs_url
     }
-    let body = try {
-      let options = {
-        ..@http.FetchOptions::default(),
-        sandbox: self.request_sandbox,
-      }
-      let response = @http_cache.cached_fetch_async(
-        url=abs_url,
-        options~,
-        cache=self.profile.http_cache(),
-        fetcher=http_fetch_adapter,
-      )
-      response.body
-    } catch {
-      _ => continue
-    }
-    if body.length() == 0 {
+  }
+  pending.to_array()
+}
+
+///|
+/// Fetch some images, given as (src attribute, absolute URL), and cache them.
+async fn Browser::prefetch_image_batch(
+  self : Browser,
+  images : Array[(String, String)],
+) -> Unit {
+  let responses = fetch_subresources(
+    images.map(image => image.1),
+    { ..@http.FetchOptions::default(), sandbox: self.request_sandbox, },
+    self.profile.http_cache(),
+  )
+  for image in images {
+    let (src, abs_url) = image
+    guard responses.get(abs_url) is Some(Ok(body)) && body.length() > 0 else {
       continue
     }
     let is_svg = abs_url.to_lower().has_suffix(".svg") ||

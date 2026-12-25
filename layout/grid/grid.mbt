@@ -603,8 +603,8 @@ pub fn compute_grid_layout(
 }
 
 ///|
-/// Internal grid layout computation with explicit definiteness flags
-fn compute_grid_layout_internal(
+/// Grid layout algorithm behind the memoized `compute_grid_layout_internal`
+fn compute_grid_layout_uncached(
   node : @node.Node,
   available_width : Double,
   available_height : Double,

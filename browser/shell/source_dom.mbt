@@ -9,7 +9,7 @@ fn build_dom_tree_from_document(doc : @html.Document) -> @dom.DomTree {
 
 ///|
 fn html_source_has_declarative_shadow_dom(html : String) -> Bool {
-  html.to_lower().contains("shadowrootmode")
+  @html.contains_ignore_ascii_case(html, "shadowrootmode")
 }
 
 ///|

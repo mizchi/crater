@@ -274,18 +274,19 @@ pub fn updateStyle(node_id : String, css : String) -> Bool {
           let ctx = @computed.ComputeContext::new()
           let style = @computed.compute_inline(css, ctx)
           // Apply style changes
-          node.style.width = style.width
-          node.style.height = style.height
-          node.style.margin = style.margin
-          node.style.padding = style.padding
-          node.style.display = style.display
-          node.style.flex_direction = style.flex_direction
-          node.style.flex_grow = style.flex_grow
-          node.style.flex_shrink = style.flex_shrink
-          node.style.justify_content = style.justify_content
-          node.style.align_items = style.align_items
-          node.style.row_gap = style.row_gap
-          node.style.column_gap = style.column_gap
+          let own = node.own_style()
+          own.width = style.width
+          own.height = style.height
+          own.margin = style.margin
+          own.padding = style.padding
+          own.display = style.display
+          own.flex_direction = style.flex_direction
+          own.flex_grow = style.flex_grow
+          own.flex_shrink = style.flex_shrink
+          own.justify_content = style.justify_content
+          own.align_items = style.align_items
+          own.row_gap = style.row_gap
+          own.column_gap = style.column_gap
           node.mark_dirty()
           true
         }

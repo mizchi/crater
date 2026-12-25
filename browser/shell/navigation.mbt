@@ -45,7 +45,8 @@ fn Browser::navigate_sync_if_supported(
 }
 
 ///|
-/// Navigate to a URL and render (adds to back history, clears forward history)
+/// Load a URL (adds to back history, clears forward history).
+/// Call `render_output` to draw the page; the returned string is always empty.
 pub async fn Browser::navigate(
   self : Browser,
   url : String,
@@ -143,8 +144,9 @@ async fn Browser::load_url_request(
   perf_log(
     "[perf] fetch=\{(t1 - t0).to_int()}ms css=\{(t2 - t1).to_int()}ms parse=\{(t3 - t2).to_int()}ms scripts=\{(t4 - t3).to_int()}ms images=\{(t5 - t4).to_int()}ms total=\{(t5 - t0).to_int()}ms",
   )
-  // Render to Sixel
-  self.render()
+  // Callers draw through `render_output`. Rendering here as well would repeat the
+  // cascade, layout and rasterization only for the result to be discarded.
+  ""
 }
 
 ///|

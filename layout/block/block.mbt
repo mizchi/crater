@@ -2656,10 +2656,6 @@ fn compute_with_collapse(
     Some(_) => true
     None => false
   }
-  let auto_height_with_percent_replaced = match style.height {
-    @types.Auto => has_percent_sized_replaced_descendant(node)
-    _ => false
-  }
   let supports_vertical_auto_fill = style.display is @types.Block ||
     style.display is @types.FlowRoot ||
     style.display is @types.Table
@@ -2668,7 +2664,8 @@ fn compute_with_collapse(
     node.measure is None
   let should_fill_from_percent_replaced = style.writing_mode.is_vertical() &&
     has_available_height &&
-    auto_height_with_percent_replaced
+    style.height is @types.Auto &&
+    has_percent_sized_replaced_descendant(node)
   let fill_vertical_auto_height = style.writing_mode.is_vertical() &&
     has_available_height &&
     supports_vertical_auto_fill &&

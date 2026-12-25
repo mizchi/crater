@@ -9,32 +9,12 @@
 /// original text for `pre`, `pre-wrap`, and `pre-line` whose semantics depend
 /// on the segment-break characters.
 fn collapse_inline_whitespace(text : String) -> String {
-  if text.is_empty() {
+  if !has_whitespace_to_collapse(text) {
     return text
   }
-  let chars : Array[Char] = []
-  for c in text.iter() {
-    chars.push(c)
-  }
-  let mut leading = false
-  let mut idx = 0
-  while idx < chars.length() && is_collapsible_whitespace_char(chars[idx]) {
-    leading = true
-    idx = idx + 1
-  }
-  let mut trailing = false
-  let mut end_idx = chars.length()
-  while end_idx > idx && is_collapsible_whitespace_char(chars[end_idx - 1]) {
-    trailing = true
-    end_idx = end_idx - 1
-  }
   let buf = StringBuilder()
-  if leading {
-    buf.write_char(' ')
-  }
   let mut in_ws = false
-  for i = idx; i < end_idx; i = i + 1 {
-    let c = chars[i]
+  for c in text {
     if is_collapsible_whitespace_char(c) {
       if !in_ws {
         buf.write_char(' ')
@@ -45,10 +25,27 @@ fn collapse_inline_whitespace(text : String) -> String {
       in_ws = false
     }
   }
-  if trailing {
-    buf.write_char(' ')
-  }
   buf.to_string()
+}
+
+///|
+/// Whether a text has whitespace other than single spaces.
+fn has_whitespace_to_collapse(text : String) -> Bool {
+  let mut after_space = false
+  for i in 0..<text.length() {
+    let unit = text[i]
+    if unit == ' ' {
+      if after_space {
+        return true
+      }
+      after_space = true
+    } else if is_collapsible_whitespace_unit(unit) {
+      return true
+    } else {
+      after_space = false
+    }
+  }
+  false
 }
 
 ///|
@@ -62,6 +59,13 @@ fn white_space_preserves_segment_breaks(
     _ => false
   }
 }
+
+///|
+/// The initial style, to copy when a node needs a style of its own. A copy is one
+/// record, while `Style::default()` also builds everything inside it; that adds up
+/// for text and skeleton nodes, which are most of a large document. Never change
+/// it, nor hand it out.
+let default_style_template : @style.Style = @style.Style::default()
 
 ///|
 /// Create a node for text content with inherited font properties
@@ -97,23 +101,26 @@ fn create_text_node(text : String, parent_style : @style.Style) -> @node.Node {
   let ws = parent_style.word_spacing
   // Create text style with inherited font properties and color for rendering
   // Text nodes should be inline-level to flow with other inline content
-  let text_style : @style.Style = {
-    ..@style.Style::default(),
-    display: @types.Inline,
-    font_size,
-    font_weight,
-    font_family,
-    line_height: text_line_height,
-    white_space,
-    writing_mode,
-    direction: parent_style.direction,
-    letter_spacing: ls,
-    word_spacing: ws,
-    color: parent_style.color,
-    text_decoration_underline: parent_style.text_decoration_underline,
-    text_decoration_line_through: parent_style.text_decoration_line_through,
-    text_decoration_overline: parent_style.text_decoration_overline,
+  fn text_style() -> @style.Style {
+    {
+      ..default_style_template,
+      display: @types.Inline,
+      font_size,
+      font_weight,
+      font_family,
+      line_height: text_line_height,
+      white_space,
+      writing_mode,
+      direction: parent_style.direction,
+      letter_spacing: ls,
+      word_spacing: ws,
+      color: parent_style.color,
+      text_decoration_underline: parent_style.text_decoration_underline,
+      text_decoration_line_through: parent_style.text_decoration_line_through,
+      text_decoration_overline: parent_style.text_decoration_overline,
+    }
   }
+
   if trimmed.is_empty() {
     // Preserve collapsible whitespace as a single space so inline-block gaps match browser layout.
     if text.is_empty() {
@@ -138,7 +145,7 @@ fn create_text_node(text : String, parent_style : @style.Style) -> @node.Node {
       let collapsed = " "
       @node.Node::text(
         "#text",
-        text_style,
+        text_style(),
         create_text_measure_with_provider(
           collapsed,
           font_size,
@@ -157,7 +164,7 @@ fn create_text_node(text : String, parent_style : @style.Style) -> @node.Node {
     // Use Node::text to store the text content for rendering
     @node.Node::text(
       "#text",
-      text_style,
+      text_style(),
       create_text_measure_with_provider(
         normalized_text,
         font_size,

@@ -91,6 +91,13 @@ pub fn setup() -> Unit {
 }
 
 ///|
+/// Release the layouts kept from the last incremental layout. Call this when
+/// another page replaces the one that was laid out.
+pub fn clear_reusable_layouts() -> Unit {
+  @dispatch.clear_reusable_layouts()
+}
+
+///|
 /// Reset all intrinsic size caches.
 pub fn reset_intrinsic_cache() -> Unit {
   @dispatch.reset_intrinsic_cache()
@@ -144,12 +151,14 @@ fn dispatch_compute(
   ctx : @layout_types.LayoutContext,
 ) -> @layout_types.Layout {
   let dispatch = default_dispatch()
-  match node.style.display {
-    @types.Flex | @types.InlineFlex => @flex.compute(node, ctx, dispatch)
-    @types.Block | @types.Inline | @types.InlineBlock | @types.FlowRoot =>
-      @block.compute(node, ctx, dispatch)
-    _ => @dispatch.compute_layout(node, ctx)
-  }
+  @node.with_default_dispatch(() => {
+    match node.style.display {
+      @types.Flex | @types.InlineFlex => @flex.compute(node, ctx, dispatch)
+      @types.Block | @types.Inline | @types.InlineBlock | @types.FlowRoot =>
+        @block.compute(node, ctx, dispatch)
+      _ => @dispatch.compute_layout(node, ctx)
+    }
+  })
 }
 
 ///|
@@ -158,16 +167,18 @@ fn dispatch_compute_with_warnings(
   ctx : @layout_types.LayoutContext,
 ) -> @layout_types.LayoutResult {
   let dispatch = default_dispatch()
-  match node.style.display {
-    @types.Flex | @types.InlineFlex =>
-      @flex.compute_with_warnings(node, ctx, dispatch)
-    @types.Block | @types.Inline | @types.InlineBlock | @types.FlowRoot =>
-      @block.compute_with_warnings(node, ctx, dispatch)
-    _ => {
-      let layout = @dispatch.compute_layout(node, ctx)
-      { layout, warnings: [], }
+  @node.with_default_dispatch(() => {
+    match node.style.display {
+      @types.Flex | @types.InlineFlex =>
+        @flex.compute_with_warnings(node, ctx, dispatch)
+      @types.Block | @types.Inline | @types.InlineBlock | @types.FlowRoot =>
+        @block.compute_with_warnings(node, ctx, dispatch)
+      _ => {
+        let layout = @dispatch.compute_layout(node, ctx)
+        { layout, warnings: [], }
+      }
     }
-  }
+  })
 }
 
 ///|
@@ -176,10 +187,17 @@ pub fn compute_layout_in_context(
   node : @node.Node,
   ctx : @layout_types.LayoutContext,
 ) -> @layout_types.Layout {
-  // Reset per-render intrinsic-width memoization once at the top-level entry
+  // Reset per-render intrinsic-size memoization once at the top-level entry
   // (this function delegates to @dispatch.compute_layout and is not re-entered
-  // recursively, so a single clear bounds the caches to one render).
-  @block.clear_block_intrinsic_caches()
+  // recursively, so a single clear bounds the caches to one render). Node uids
+  // are stable across re-renders, so entries kept from an earlier render would
+  // describe the same element with its old content. Only a repeated layout of the
+  // very same tree keeps them.
+  @dispatch.reset_intrinsic_cache_for(
+    node,
+    ctx.viewport_width,
+    ctx.viewport_height,
+  )
   @dispatch.compute_layout(node, ctx)
 }
 
@@ -188,7 +206,9 @@ pub fn compute_block_layout(
   node : @node.Node,
   ctx : @layout_types.LayoutContext,
 ) -> @layout_types.Layout {
-  @block.compute(node, ctx, default_dispatch())
+  @node.with_default_dispatch(() => {
+    @block.compute(node, ctx, default_dispatch())
+  })
 }
 
 ///|
@@ -205,7 +225,7 @@ pub fn compute_flex_layout(
   node : @node.Node,
   ctx : @layout_types.LayoutContext,
 ) -> @layout_types.Layout {
-  @flex.compute(node, ctx, default_dispatch())
+  @node.with_default_dispatch(() => @flex.compute(node, ctx, default_dispatch()))
 }
 
 ///|

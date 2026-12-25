@@ -12,6 +12,7 @@ fn element_to_node_with_styles_internal(
   css_vars : Map[String, String],
   incoming_counters : Map[String, CounterEntry],
   owner_id : String,
+  known_cascade? : ElementCascade,
 ) -> @node.Node {
   let below_viewport = should_use_viewport_skeleton()
   if below_viewport {
@@ -25,10 +26,11 @@ fn element_to_node_with_styles_internal(
   // reuse its prior computed style instead of re-running the cascade. `owner_id`
   // is the structural key; downstream adjustments re-run identically for a clean
   // node. See docs/incremental-cascade-design.md.
-  let computed_style = match cascade_reuse_try(owner_id, elem) {
-    Some(reused) => reused
-    None => {
-      let s = compute_element_style_indexed(
+  let reused_style = cascade_reuse_try(owner_id, elem)
+  let cascade = match known_cascade {
+    Some(cascade) => cascade
+    None =>
+      compute_element_cascade(
         selector_elem,
         elem.style,
         indexed_stylesheets,
@@ -37,8 +39,12 @@ fn element_to_node_with_styles_internal(
         parent_style,
         css_vars,
       )
-      cascade_reuse_record(owner_id, s)
-      s
+  }
+  let computed_style = match reused_style {
+    Some(reused) => reused
+    None => {
+      cascade_reuse_record(owner_id, cascade.style)
+      cascade.style
     }
   }
   viewport_full_node_count.val += 1
@@ -62,16 +68,15 @@ fn element_to_node_with_styles_internal(
     ctx, css_vars,
   )
 
-  let element_css_vars = compute_element_css_vars_indexed(
-    selector_elem,
+  let element_css_vars = compute_element_css_vars(
+    cascade.cascaded,
     elem.style,
-    indexed_stylesheets,
-    ctx,
     css_vars,
   )
   let (own_counters, before_pseudo, after_pseudo, style) = resolve_element_counter_pseudos(
     incoming_counters,
     selector_elem,
+    cascade.cascaded,
     style,
     stylesheets,
     ctx,

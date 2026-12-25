@@ -23,6 +23,22 @@ pub fn Browser::set_image_cache_max_bytes(
 }
 
 ///|
+/// Choose whether navigation downloads the page's images (default: true).
+/// `render_output` draws them in the Sixel, Kitty and Text modes; a browser used
+/// only for `render_text_full_page` or extracted content can skip the requests.
+/// `data:` images are decoded either way.
+pub fn Browser::set_load_images(self : Browser, enabled : Bool) -> Unit {
+  self.load_images = enabled
+}
+
+///|
+/// Print how much of the page's external CSS is supported and which properties
+/// are not. This parses all of it a second time.
+pub fn Browser::print_css_support(self : Browser) -> Unit {
+  @browser_helpers.report_css_support(self.external_css)
+}
+
+///|
 /// Configure request sandbox policy
 pub fn Browser::set_request_sandbox(
   self : Browser,

@@ -1,7 +1,7 @@
 ///|
 /// QuickJS runtime DOM operation parsing and application
 ///
-/// Converts the JSON domOps emitted by the JavaScript mock DOM into DomTree
+/// Converts the domOps emitted by the JavaScript mock DOM into DomTree
 /// mutations.
 
 ///|
@@ -25,172 +25,84 @@ priv struct DomOp {
 }
 
 ///|
-/// Parse JS result JSON with DOM operations
-fn parse_js_result_with_ops(json : String) -> (JsResult, Array[DomOp]) {
-  let success = json.contains("\"success\":true")
-  let value = if success {
-    extract_json_field(json, "value")
-  } else {
-    extract_json_field(json, "error")
-  }
-  let logs = extract_json_array(json, "logs")
-  let dom_ops = parse_dom_ops(json)
-  ({ value, logs, success, }, dom_ops)
-}
+/// What the JS side returns for one run: { success, value, logs, domOps, error? }.
+///
+/// It is read as an object, never as JSON text: page content ends up in it, and
+/// text such as a lone "{" must not be able to disturb how it is read.
+#external
+priv type JsRunResult
 
 ///|
-/// Parse DOM operations from JSON
-fn parse_dom_ops(json : String) -> Array[DomOp] {
+extern "js" fn JsRunResult::success(self : JsRunResult) -> Bool =
+  #| (result) => result.success === true
+
+///|
+/// A string field, or "" when it is absent or not a string
+extern "js" fn JsRunResult::string(self : JsRunResult, name : String) -> String =
+  #| (result, name) => typeof result[name] === 'string' ? result[name] : ''
+
+///|
+extern "js" fn JsRunResult::logs(self : JsRunResult) -> FixedArray[String] =
+  #| (result) => Array.from(result.logs || []).filter((log) => typeof log === 'string')
+
+///|
+extern "js" fn JsRunResult::dom_op_count(self : JsRunResult) -> Int32 =
+  #| (result) => result.domOps ? result.domOps.length : 0
+
+///|
+extern "js" fn JsRunResult::dom_op(
+  self : JsRunResult,
+  index : Int32,
+) -> JsDomOp =
+  #| (result, index) => result.domOps[index]
+
+///|
+/// One entry of `domOps`. Fields that an operation does not use are absent.
+#external
+priv type JsDomOp
+
+///|
+extern "js" fn JsDomOp::string(self : JsDomOp, name : String) -> String =
+  #| (op, name) => typeof op[name] === 'string' ? op[name] : ''
+
+///|
+extern "js" fn JsDomOp::int(self : JsDomOp, name : String) -> Int32 =
+  #| (op, name) => typeof op[name] === 'number' ? op[name] | 0 : 0
+
+///|
+extern "js" fn JsDomOp::bool(self : JsDomOp, name : String) -> Bool =
+  #| (op, name) => op[name] === true
+
+///|
+/// Read a run result and its DOM operations
+fn read_run_result(run : JsRunResult) -> (JsResult, Array[DomOp]) {
+  let success = run.success()
+  let value = run.string(if success { "value" } else { "error" })
   let ops : Array[DomOp] = []
-  // Find domOps array
-  let pattern = "\"domOps\":["
-  let pstart = json_index_of(json, pattern, 0)
-  if pstart < 0 {
-    return ops
+  for i in 0..<run.dom_op_count() {
+    ops.push(read_dom_op(run.dom_op(i)))
   }
-  let array_start = pstart + pattern.length()
-  // Simple JSON array of objects parser
-  let len = json.length()
-  let mut i = array_start
-  let mut depth = 0
-  let mut obj_start = -1
-  while i < len {
-    let c = json[i].to_int()
-    if c == 123 {
-      if depth == 0 {
-        obj_start = i
-      }
-      depth = depth + 1
-    } else if c == 125 {
-      depth = depth - 1
-      if depth == 0 && obj_start >= 0 {
-        let obj_json = json.unsafe_substring(start=obj_start, end=i + 1)
-        let op = parse_single_dom_op(obj_json)
-        ops.push(op)
-        obj_start = -1
-      }
-    } else if c == 93 && depth == 0 {
-      break
-    }
-    i = i + 1
-  }
-  ops
+  ({ value, logs: Array::from_fixed_array(run.logs()), success, }, ops)
 }
 
 ///|
-/// Parse a single DOM operation object
-fn parse_single_dom_op(json : String) -> DomOp {
-  // Single pass over one char-array snapshot. The previous form re-scanned the
-  // object once per field (14 String::find / to_array calls), which dominated
-  // DOM-ops parse allocation.
-  let chars = json.to_array()
-  let len = chars.length()
-  let mut op = ""
-  let mut id = 0
-  let mut parent_id = 0
-  let mut child_id = 0
-  let mut ref_id = 0
-  let mut tag_name = ""
-  let mut text = ""
-  let mut name = ""
-  let mut value = ""
-  let mut has_name = false
-  let mut has_value = false
-  let mut delegates_focus = false
-  let mut slot_assignment = ""
-  let mut clonable = false
-  let mut serializable = false
-  let mut i = 0
-  while i < len {
-    if chars[i] != '"' {
-      i = i + 1
-      continue
-    }
-    // Read key.
-    let ks = i + 1
-    let mut ke = ks
-    while ke < len && chars[ke] != '"' {
-      ke = ke + 1
-    }
-    let key = String::from_array(chars[ks:ke])
-    i = ke + 1
-    // Advance past the ':' separator and whitespace to the value.
-    while i < len && chars[i] != ':' {
-      i = i + 1
-    }
-    i = i + 1
-    while i < len && chars[i] == ' ' {
-      i = i + 1
-    }
-    if i >= len {
-      break
-    }
-    let vc = chars[i]
-    if vc == '"' {
-      // String value (honoring escaped quotes).
-      let vs = i + 1
-      let mut ve = vs
-      while ve < len && !(chars[ve] == '"' && chars[ve - 1] != '\\') {
-        ve = ve + 1
-      }
-      let val = unescape_json_string(String::from_array(chars[vs:ve]))
-      i = ve + 1
-      match key {
-        "op" => op = val
-        "tagName" => tag_name = val
-        "text" => text = val
-        "name" => name = val
-        "value" => value = val
-        "slotAssignment" => slot_assignment = val
-        _ => ()
-      }
-    } else if vc == 't' || vc == 'f' {
-      let b = vc == 't'
-      while i < len && chars[i] != ',' && chars[i] != '}' {
-        i = i + 1
-      }
-      match key {
-        "hasName" => has_name = b
-        "hasValue" => has_value = b
-        "delegatesFocus" => delegates_focus = b
-        "clonable" => clonable = b
-        "serializable" => serializable = b
-        _ => ()
-      }
-    } else {
-      // Numeric value.
-      let vs = i
-      while i < len && ((chars[i] >= '0' && chars[i] <= '9') || chars[i] == '-') {
-        i = i + 1
-      }
-      let n = @string.parse_int(String::from_array(chars[vs:i])) catch {
-        _ => 0
-      }
-      match key {
-        "id" => id = n
-        "parentId" => parent_id = n
-        "childId" => child_id = n
-        "refId" => ref_id = n
-        _ => ()
-      }
-    }
-  }
+fn read_dom_op(op : JsDomOp) -> DomOp {
   {
-    op,
-    id,
-    parent_id,
-    child_id,
-    ref_id,
-    tag_name,
-    text,
-    name,
-    value,
-    has_name,
-    has_value,
-    delegates_focus,
-    slot_assignment,
-    clonable,
-    serializable,
+    op: op.string("op"),
+    id: op.int("id"),
+    parent_id: op.int("parentId"),
+    child_id: op.int("childId"),
+    ref_id: op.int("refId"),
+    tag_name: op.string("tagName"),
+    text: op.string("text"),
+    name: op.string("name"),
+    value: op.string("value"),
+    has_name: op.bool("hasName"),
+    has_value: op.bool("hasValue"),
+    delegates_focus: op.bool("delegatesFocus"),
+    slot_assignment: op.string("slotAssignment"),
+    clonable: op.bool("clonable"),
+    serializable: op.bool("serializable"),
   }
 }
 
@@ -389,164 +301,4 @@ fn apply_dom_ops(dom : @dom.DomTree, ops : Array[DomOp]) -> Unit {
       _ => ()
     }
   }
-}
-
-///|
-/// Extract string field from JSON
-fn extract_json_field(json : String, field : String) -> String {
-  let pattern = "\"" + field + "\":\""
-  let start = json_index_of(json, pattern, 0)
-  if start < 0 {
-    return ""
-  }
-  let value_start = start + pattern.length()
-  let len = json.length()
-  let mut end = value_start
-  while end < len {
-    if json[end].to_int() == 34 &&
-      (end == value_start || json[end - 1].to_int() != 92) {
-      break
-    }
-    end = end + 1
-  }
-  unescape_json_string(json.unsafe_substring(start=value_start, end~))
-}
-
-///|
-/// Allocation-free substring index search (naive). `String::find` uses
-/// Boyer-Moore-Horspool and allocates an ~850-byte skip table per call; the
-/// DOM-ops parser calls it ~8 times per op, which dominated parse allocation.
-fn json_index_of(s : String, needle : String, from : Int32) -> Int32 {
-  let slen = s.length()
-  let nlen = needle.length()
-  if nlen == 0 || from + nlen > slen {
-    return -1
-  }
-  for i = from; i <= slen - nlen; i = i + 1 {
-    let mut k = 0
-    while k < nlen && s[i + k].to_int() == needle[k].to_int() {
-      k = k + 1
-    }
-    if k == nlen {
-      return i
-    }
-  }
-  -1
-}
-
-///|
-fn unescape_json_string(value : String) -> String {
-  let out = StringBuilder()
-  let chars = value.to_array()
-  let mut i = 0
-  while i < chars.length() {
-    let c = chars[i]
-    if c != '\\' || i + 1 >= chars.length() {
-      out.write_char(c)
-      i = i + 1
-      continue
-    }
-    let next = chars[i + 1]
-    match next {
-      '"' => out.write_char('"')
-      '\\' => out.write_char('\\')
-      '/' => out.write_char('/')
-      'b' => out.write_char('\b')
-      'f' => out.write_char('\u000C')
-      'n' => out.write_char('\n')
-      'r' => out.write_char('\r')
-      't' => out.write_char('\t')
-      'u' =>
-        if i + 5 < chars.length() {
-          let code = parse_json_hex4(
-            chars[i + 2],
-            chars[i + 3],
-            chars[i + 4],
-            chars[i + 5],
-          )
-          match code {
-            Some(code) => out.write_char(code.unsafe_to_char())
-            None => {
-              out.write_char('\\')
-              out.write_char('u')
-              out.write_char(chars[i + 2])
-              out.write_char(chars[i + 3])
-              out.write_char(chars[i + 4])
-              out.write_char(chars[i + 5])
-            }
-          }
-          i = i + 6
-          continue
-        } else {
-          out.write_char('\\')
-          out.write_char('u')
-        }
-      _ => out.write_char(next)
-    }
-    i = i + 2
-  }
-  out.to_string()
-}
-
-///|
-fn parse_json_hex_digit(c : Char) -> Int32? {
-  if c >= '0' && c <= '9' {
-    Some(c.to_int() - '0'.to_int())
-  } else if c >= 'a' && c <= 'f' {
-    Some(10 + c.to_int() - 'a'.to_int())
-  } else if c >= 'A' && c <= 'F' {
-    Some(10 + c.to_int() - 'A'.to_int())
-  } else {
-    None
-  }
-}
-
-///|
-fn parse_json_hex4(c0 : Char, c1 : Char, c2 : Char, c3 : Char) -> Int32? {
-  match
-    (
-      parse_json_hex_digit(c0),
-      parse_json_hex_digit(c1),
-      parse_json_hex_digit(c2),
-      parse_json_hex_digit(c3),
-    ) {
-    (Some(d0), Some(d1), Some(d2), Some(d3)) =>
-      Some(d0 * 4096 + d1 * 256 + d2 * 16 + d3)
-    _ => None
-  }
-}
-
-///|
-/// Extract string array from JSON
-fn extract_json_array(json : String, field : String) -> Array[String] {
-  let pattern = "\"" + field + "\":["
-  let start = json_index_of(json, pattern, 0)
-  if start < 0 {
-    return []
-  }
-  let array_start = start + pattern.length()
-  let len = json.length()
-  let result : Array[String] = []
-  let mut i = array_start
-  while i < len && json[i].to_int() != 93 {
-    if json[i].to_int() == 34 {
-      let str_start = i + 1
-      let mut str_end = str_start
-      while str_end < len {
-        if json[str_end].to_int() == 34 && json[str_end - 1].to_int() != 92 {
-          break
-        }
-        str_end = str_end + 1
-      }
-      result.push(
-        unescape_json_string(
-          json.unsafe_substring(start=str_start, end=str_end),
-        ),
-      )
-      i = str_end + 1
-    } else {
-      i = i + 1
-    }
-  }
-  result
 }

@@ -94,7 +94,7 @@ pub struct LayoutCache {
 pub struct LayoutNode {
   id : String
   uid : Int32
-  style : @style.Style
+  mut style : @style.Style
   children : Array[LayoutNode]
   mut measure : @crater-core.MeasureFunc?
   text : String?
@@ -109,6 +109,7 @@ pub struct LayoutNode {
   mut has_new_layout : Bool
   mut intrinsic_state : IntrinsicState?
   mut on_dirty : ((Int32) -> Unit)?
+  // private fields
 }
 pub fn LayoutNode::add_child(Self, Self) -> Self
 pub fn LayoutNode::children(Self) -> Array[Self]
@@ -135,6 +136,7 @@ pub fn LayoutNode::mark_dirty(Self) -> Unit
 pub fn LayoutNode::mark_layout_seen(Self) -> Unit
 pub fn LayoutNode::needs_layout(Self) -> Bool
 pub fn LayoutNode::new(String, @style.Style, Array[Self]) -> Self
+pub fn LayoutNode::own_style(Self) -> @style.Style
 pub fn LayoutNode::remove_all_children(Self) -> Unit
 pub fn LayoutNode::remove_child_at(Self, Int32) -> Self?
 pub fn LayoutNode::resource_state(Self) -> @layout_view.ResourceLoadState?

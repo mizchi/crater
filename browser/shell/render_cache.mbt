@@ -1,4 +1,12 @@
 ///|
+/// A styled render node together with the inputs it was built from.
+priv struct StyledRender {
+  doc : @html.Document
+  dark : Bool
+  node : @layout.Node
+}
+
+///|
 fn Browser::set_external_css(
   self : Browser,
   external_css : Array[String],
@@ -8,6 +16,7 @@ fn Browser::set_external_css(
     @renderer.prepare_external_css(external_css),
   )
   self.prepared_render_document = None
+  self.styled_render = None
 }
 
 ///|
@@ -26,6 +35,7 @@ fn Browser::external_css_handle(
 
 ///|
 fn Browser::clear_render_cache(self : Browser) -> Unit {
+  self.styled_render = None
   self.render_node = None
   self.layout_tree = None
   self.graphics_render_node = None
@@ -96,7 +106,34 @@ fn Browser::render_node_from_document(
       return node
     }
   }
-  @renderer.build_render_root_node(doc, ctx, prepared)
+  self.styled_render_node(doc, ctx, dark, prepared)
+}
+
+///|
+/// The cascade result for `doc`, reused while the document, stylesheets and
+/// color scheme are unchanged.
+///
+/// Showing one page needs this node several times: the text or graphics pass,
+/// the accessibility tree behind focus and hit testing, and the JS layout
+/// bridge. Only the node is shared. Each pass still runs its own layout, because
+/// `LayoutTree` and `compute_layout_from_render_root` do not produce the same
+/// geometry for every page.
+fn Browser::styled_render_node(
+  self : Browser,
+  doc : @html.Document,
+  ctx : @renderer.RenderContext,
+  dark : Bool,
+  prepared : @renderer.PreparedRenderDocument,
+) -> @layout.Node {
+  match self.styled_render {
+    Some(cached) if cached.dark == dark && physical_equal(cached.doc, doc) =>
+      cached.node
+    _ => {
+      let node = @renderer.build_render_root_node(doc, ctx, prepared)
+      self.styled_render = Some({ doc, dark, node, })
+      node
+    }
+  }
 }
 
 ///|
@@ -154,7 +191,7 @@ fn Browser::render_node_and_layout_from_document(
   dark : Bool,
 ) -> (@layout.Node, @layout_types.Layout) {
   let prepared = self.prepare_render_document_for_context(doc, ctx, dark)
-  let node = @renderer.build_render_root_node(doc, ctx, prepared)
+  let node = self.styled_render_node(doc, ctx, dark, prepared)
   let layout = @renderer.compute_layout_from_render_root(node, prepared, ctx)
   (node, layout)
 }

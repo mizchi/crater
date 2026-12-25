@@ -208,6 +208,7 @@ struct Options {
   headless : HeadlessMode // Headless rendering mode
   show_help : Bool // Show help message
   width : Int32 // Override viewport width in columns (0 = auto-detect)
+  css_report : Bool // Print which external CSS is not supported
   incremental_reflow : Bool // Reconcile layout across re-renders (default off)
 }
 
@@ -394,6 +395,14 @@ fn needs_rendered_content_output(options : Options) -> Bool {
 }
 
 ///|
+/// Whether the requested output contains images. The interactive modes and the
+/// viewport snapshot do, text included: it overlays them with Kitty graphics.
+/// The full-page snapshot and the extracted content are text only.
+fn output_draws_images(options : Options) -> Bool {
+  !(options.headless is Full) && !needs_rendered_content_output(options)
+}
+
+///|
 /// Render and display the current page
 async fn render_page(
   browser : @shell.Browser,
@@ -512,6 +521,11 @@ fn print_help() -> Unit {
     "    --no-incremental-reflow  Full layout rebuild each render (default: incremental)",
   )
   println("")
+  println("  Diagnostics:")
+  println(
+    "    --css-report      List unsupported CSS in the page's external stylesheets",
+  )
+  println("")
   println("EXAMPLES:")
   println("  npx @mizchi/crater-browser https://example.com")
   println(
@@ -561,6 +575,7 @@ fn parse_args_list(args : Array[String]) -> Options {
   let mut show_help = false
   let mut width = 0
   let mut incremental_reflow = true
+  let mut css_report = false
   for arg in args {
     if arg == "-h" || arg == "--help" {
       show_help = true
@@ -594,6 +609,8 @@ fn parse_args_list(args : Array[String]) -> Options {
     } else if arg == "--incremental-reflow" {
       // Now the default; accepted (no-op) for backward compatibility.
       incremental_reflow = true
+    } else if arg == "--css-report" {
+      css_report = true
     } else if arg == "--extract-main" {
       extract_main = true
     } else if arg == "--headless" || arg == "--headless=viewport" {
@@ -636,7 +653,18 @@ fn parse_args_list(args : Array[String]) -> Options {
     headless,
     show_help,
     width,
+    css_report,
     incremental_reflow,
+  }
+}
+
+///|
+/// Print the report of `--css-report` for the page that was shown. It comes after
+/// all other output: drawing a page clears the screen, and what is printed on the
+/// alternate screen is lost with it.
+fn print_css_report(browser : @shell.Browser, options : Options) -> Unit {
+  if options.css_report {
+    browser.print_css_support()
   }
 }
 
@@ -674,6 +702,7 @@ async fn main {
   if is_graphics_output_mode(resolved_output_mode) {
     let _ = @font_provider.install_system_glyph_provider()
   }
+  browser.set_load_images(output_draws_images(options))
   // Set dark mode if requested
   if options.dark {
     browser.set_dark_mode(true)
@@ -705,6 +734,7 @@ async fn main {
       err => println("Navigation error: \{err}")
     }
     render_page(browser, options, resolved_output_mode)
+    print_css_report(browser, options)
     return
   }
   // Headless mode: render and exit without interaction
@@ -718,6 +748,7 @@ async fn main {
       }
       let text_output = browser.render_text_full_page()
       @tui.print_raw(text_output)
+      print_css_report(browser, options)
       return
     }
     Viewport => {
@@ -729,6 +760,7 @@ async fn main {
       }
       let text_output = browser.render_output(@shell.OutputMode::Text)
       @tui.print_raw(text_output)
+      print_css_report(browser, options)
       return
     }
     Off => ()
@@ -752,6 +784,7 @@ async fn main {
   render_page(browser, options, resolved_output_mode)
   // Only enter interactive mode for sixel or text mode
   if !options.sixel && !options.kitty && !options.text {
+    print_css_report(browser, options)
     return
   }
   // Main event loop
@@ -767,6 +800,7 @@ async fn main {
         @tui.print_raw(@tui.disable_mouse())
         @tui.print_raw(@tui.show_cursor())
         @tui.print_raw(@tui.exit_alt_screen())
+        print_css_report(browser, options)
         println("Goodbye!")
         running = false
       }

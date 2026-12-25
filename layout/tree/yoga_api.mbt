@@ -10,7 +10,7 @@
 /// Set width in pixels
 pub fn LayoutNode::set_width(self : LayoutNode, value : Double) -> LayoutNode {
   if !self.style.width.eq_length(value) {
-    self.style.width = @types.Length(value)
+    self.own_style().width = @types.Length(value)
     self.mark_dirty()
   }
   self
@@ -23,7 +23,7 @@ pub fn LayoutNode::set_width_percent(
   value : Double,
 ) -> LayoutNode {
   if !self.style.width.eq_percent(value) {
-    self.style.width = @types.Percent(value)
+    self.own_style().width = @types.Percent(value)
     self.mark_dirty()
   }
   self
@@ -35,7 +35,7 @@ pub fn LayoutNode::set_width_auto(self : LayoutNode) -> LayoutNode {
   match self.style.width {
     @types.Auto => ()
     _ => {
-      self.style.width = @types.Auto
+      self.own_style().width = @types.Auto
       self.mark_dirty()
     }
   }
@@ -46,7 +46,7 @@ pub fn LayoutNode::set_width_auto(self : LayoutNode) -> LayoutNode {
 /// Set height in pixels
 pub fn LayoutNode::set_height(self : LayoutNode, value : Double) -> LayoutNode {
   if !self.style.height.eq_length(value) {
-    self.style.height = @types.Length(value)
+    self.own_style().height = @types.Length(value)
     self.mark_dirty()
   }
   self
@@ -59,7 +59,7 @@ pub fn LayoutNode::set_height_percent(
   value : Double,
 ) -> LayoutNode {
   if !self.style.height.eq_percent(value) {
-    self.style.height = @types.Percent(value)
+    self.own_style().height = @types.Percent(value)
     self.mark_dirty()
   }
   self
@@ -71,7 +71,7 @@ pub fn LayoutNode::set_height_auto(self : LayoutNode) -> LayoutNode {
   match self.style.height {
     @types.Auto => ()
     _ => {
-      self.style.height = @types.Auto
+      self.own_style().height = @types.Auto
       self.mark_dirty()
     }
   }
@@ -85,7 +85,7 @@ pub fn LayoutNode::set_min_width(
   value : Double,
 ) -> LayoutNode {
   if !self.style.min_width.eq_length(value) {
-    self.style.min_width = @types.Length(value)
+    self.own_style().min_width = @types.Length(value)
     self.mark_dirty()
   }
   self
@@ -98,7 +98,7 @@ pub fn LayoutNode::set_max_width(
   value : Double,
 ) -> LayoutNode {
   if !self.style.max_width.eq_length(value) {
-    self.style.max_width = @types.Length(value)
+    self.own_style().max_width = @types.Length(value)
     self.mark_dirty()
   }
   self
@@ -111,7 +111,7 @@ pub fn LayoutNode::set_min_height(
   value : Double,
 ) -> LayoutNode {
   if !self.style.min_height.eq_length(value) {
-    self.style.min_height = @types.Length(value)
+    self.own_style().min_height = @types.Length(value)
     self.mark_dirty()
   }
   self
@@ -124,7 +124,7 @@ pub fn LayoutNode::set_max_height(
   value : Double,
 ) -> LayoutNode {
   if !self.style.max_height.eq_length(value) {
-    self.style.max_height = @types.Length(value)
+    self.own_style().max_height = @types.Length(value)
     self.mark_dirty()
   }
   self
@@ -137,7 +137,7 @@ pub fn LayoutNode::set_flex_direction(
   dir : @types.FlexDirection,
 ) -> LayoutNode {
   if self.style.flex_direction != dir {
-    self.style.flex_direction = dir
+    self.own_style().flex_direction = dir
     self.mark_dirty()
   }
   self
@@ -150,7 +150,7 @@ pub fn LayoutNode::set_flex_wrap(
   wrap : @types.FlexWrap,
 ) -> LayoutNode {
   if self.style.flex_wrap != wrap {
-    self.style.flex_wrap = wrap
+    self.own_style().flex_wrap = wrap
     self.mark_dirty()
   }
   self
@@ -163,7 +163,7 @@ pub fn LayoutNode::set_flex_grow(
   value : Double,
 ) -> LayoutNode {
   if (self.style.flex_grow - value).abs() > 0.0001 {
-    self.style.flex_grow = value
+    self.own_style().flex_grow = value
     self.mark_dirty()
   }
   self
@@ -176,7 +176,7 @@ pub fn LayoutNode::set_flex_shrink(
   value : Double,
 ) -> LayoutNode {
   if (self.style.flex_shrink - value).abs() > 0.0001 {
-    self.style.flex_shrink = value
+    self.own_style().flex_shrink = value
     self.mark_dirty()
   }
   self
@@ -189,7 +189,7 @@ pub fn LayoutNode::set_flex_basis(
   value : Double,
 ) -> LayoutNode {
   if !self.style.flex_basis.eq_length(value) {
-    self.style.flex_basis = @types.Length(value)
+    self.own_style().flex_basis = @types.Length(value)
     self.mark_dirty()
   }
   self
@@ -201,7 +201,7 @@ pub fn LayoutNode::set_flex_basis_auto(self : LayoutNode) -> LayoutNode {
   match self.style.flex_basis {
     @types.Auto => ()
     _ => {
-      self.style.flex_basis = @types.Auto
+      self.own_style().flex_basis = @types.Auto
       self.mark_dirty()
     }
   }
@@ -215,7 +215,7 @@ pub fn LayoutNode::set_justify_content(
   value : @types.Alignment,
 ) -> LayoutNode {
   if self.style.justify_content != value {
-    self.style.justify_content = value
+    self.own_style().justify_content = value
     self.mark_dirty()
   }
   self
@@ -228,7 +228,7 @@ pub fn LayoutNode::set_align_items(
   value : @types.Alignment,
 ) -> LayoutNode {
   if self.style.align_items != value {
-    self.style.align_items = value
+    self.own_style().align_items = value
     self.mark_dirty()
   }
   self
@@ -241,7 +241,7 @@ pub fn LayoutNode::set_align_self(
   value : @types.AlignSelf,
 ) -> LayoutNode {
   if self.style.align_self != value {
-    self.style.align_self = value
+    self.own_style().align_self = value
     self.mark_dirty()
   }
   self
@@ -254,7 +254,7 @@ pub fn LayoutNode::set_align_content(
   value : @types.Alignment,
 ) -> LayoutNode {
   if self.style.align_content != value {
-    self.style.align_content = value
+    self.own_style().align_content = value
     self.mark_dirty()
   }
   self
@@ -267,7 +267,7 @@ pub fn LayoutNode::set_display(
   value : @types.Display,
 ) -> LayoutNode {
   if self.style.display != value {
-    self.style.display = value
+    self.own_style().display = value
     self.mark_dirty()
   }
   self
@@ -280,7 +280,7 @@ pub fn LayoutNode::set_position_type(
   value : @types.Position,
 ) -> LayoutNode {
   if self.style.position != value {
-    self.style.position = value
+    self.own_style().position = value
     self.mark_dirty()
   }
   self
@@ -290,7 +290,7 @@ pub fn LayoutNode::set_position_type(
 /// Set row gap in pixels
 pub fn LayoutNode::set_row_gap(self : LayoutNode, value : Double) -> LayoutNode {
   if !self.style.row_gap.eq_length(value) {
-    self.style.row_gap = @types.Length(value)
+    self.own_style().row_gap = @types.Length(value)
     self.mark_dirty()
   }
   self
@@ -303,7 +303,7 @@ pub fn LayoutNode::set_column_gap(
   value : Double,
 ) -> LayoutNode {
   if !self.style.column_gap.eq_length(value) {
-    self.style.column_gap = @types.Length(value)
+    self.own_style().column_gap = @types.Length(value)
     self.mark_dirty()
   }
   self
@@ -325,7 +325,7 @@ pub fn LayoutNode::set_grid_template_columns(
   self : LayoutNode,
   tracks : Array[@types.TrackSizingFunction],
 ) -> LayoutNode {
-  self.style.grid_template_columns = tracks
+  self.own_style().grid_template_columns = tracks
   self.mark_dirty()
   self
 }
@@ -336,7 +336,7 @@ pub fn LayoutNode::set_grid_template_rows(
   self : LayoutNode,
   tracks : Array[@types.TrackSizingFunction],
 ) -> LayoutNode {
-  self.style.grid_template_rows = tracks
+  self.own_style().grid_template_rows = tracks
   self.mark_dirty()
   self
 }
@@ -347,7 +347,7 @@ pub fn LayoutNode::set_grid_auto_columns(
   self : LayoutNode,
   tracks : Array[@types.TrackSizingFunction],
 ) -> LayoutNode {
-  self.style.grid_auto_columns = tracks
+  self.own_style().grid_auto_columns = tracks
   self.mark_dirty()
   self
 }
@@ -358,7 +358,7 @@ pub fn LayoutNode::set_grid_auto_rows(
   self : LayoutNode,
   tracks : Array[@types.TrackSizingFunction],
 ) -> LayoutNode {
-  self.style.grid_auto_rows = tracks
+  self.own_style().grid_auto_rows = tracks
   self.mark_dirty()
   self
 }
@@ -370,7 +370,7 @@ pub fn LayoutNode::set_grid_auto_flow(
   flow : @types.GridAutoFlow,
 ) -> LayoutNode {
   if self.style.grid_auto_flow != flow {
-    self.style.grid_auto_flow = flow
+    self.own_style().grid_auto_flow = flow
     self.mark_dirty()
   }
   self
@@ -382,7 +382,7 @@ pub fn LayoutNode::set_grid_template_areas(
   self : LayoutNode,
   areas : Array[String],
 ) -> LayoutNode {
-  self.style.grid_template_areas = areas
+  self.own_style().grid_template_areas = areas
   self.mark_dirty()
   self
 }
@@ -398,7 +398,7 @@ pub fn LayoutNode::set_grid_row(
   start : @types.GridPlacement,
   end : @types.GridPlacement,
 ) -> LayoutNode {
-  self.style.grid_row = { start, end, }
+  self.own_style().grid_row = { start, end, }
   self.mark_dirty()
   self
 }
@@ -410,7 +410,7 @@ pub fn LayoutNode::set_grid_column(
   start : @types.GridPlacement,
   end : @types.GridPlacement,
 ) -> LayoutNode {
-  self.style.grid_column = { start, end, }
+  self.own_style().grid_column = { start, end, }
   self.mark_dirty()
   self
 }
@@ -421,7 +421,7 @@ pub fn LayoutNode::set_grid_area(
   self : LayoutNode,
   area : String?,
 ) -> LayoutNode {
-  self.style.grid_area = area
+  self.own_style().grid_area = area
   self.mark_dirty()
   self
 }
@@ -433,7 +433,7 @@ pub fn LayoutNode::set_justify_items(
   value : @types.Alignment,
 ) -> LayoutNode {
   if self.style.justify_items != value {
-    self.style.justify_items = value
+    self.own_style().justify_items = value
     self.mark_dirty()
   }
   self
@@ -446,7 +446,7 @@ pub fn LayoutNode::set_justify_self(
   value : @types.AlignSelf,
 ) -> LayoutNode {
   if self.style.justify_self != value {
-    self.style.justify_self = value
+    self.own_style().justify_self = value
     self.mark_dirty()
   }
   self
@@ -459,7 +459,7 @@ pub fn LayoutNode::set_justify_self(
 ///|
 /// Set all margins
 pub fn LayoutNode::set_margin(self : LayoutNode, value : Double) -> LayoutNode {
-  self.style.margin = @types.Rect::all(@types.Length(value))
+  self.own_style().margin = @types.Rect::all(@types.Length(value))
   self.mark_dirty()
   self
 }
@@ -471,7 +471,7 @@ pub fn LayoutNode::set_margin_top(
   value : Double,
 ) -> LayoutNode {
   let m = self.style.margin
-  self.style.margin = {
+  self.own_style().margin = {
     top: @types.Length(value),
     right: m.right,
     bottom: m.bottom,
@@ -488,7 +488,7 @@ pub fn LayoutNode::set_margin_right(
   value : Double,
 ) -> LayoutNode {
   let m = self.style.margin
-  self.style.margin = {
+  self.own_style().margin = {
     top: m.top,
     right: @types.Length(value),
     bottom: m.bottom,
@@ -505,7 +505,7 @@ pub fn LayoutNode::set_margin_bottom(
   value : Double,
 ) -> LayoutNode {
   let m = self.style.margin
-  self.style.margin = {
+  self.own_style().margin = {
     top: m.top,
     right: m.right,
     bottom: @types.Length(value),
@@ -522,7 +522,7 @@ pub fn LayoutNode::set_margin_left(
   value : Double,
 ) -> LayoutNode {
   let m = self.style.margin
-  self.style.margin = {
+  self.own_style().margin = {
     top: m.top,
     right: m.right,
     bottom: m.bottom,
@@ -539,7 +539,7 @@ pub fn LayoutNode::set_margin_left(
 ///|
 /// Set all padding
 pub fn LayoutNode::set_padding(self : LayoutNode, value : Double) -> LayoutNode {
-  self.style.padding = @types.Rect::all(@types.Length(value))
+  self.own_style().padding = @types.Rect::all(@types.Length(value))
   self.mark_dirty()
   self
 }
@@ -551,7 +551,7 @@ pub fn LayoutNode::set_padding_top(
   value : Double,
 ) -> LayoutNode {
   let p = self.style.padding
-  self.style.padding = {
+  self.own_style().padding = {
     top: @types.Length(value),
     right: p.right,
     bottom: p.bottom,
@@ -568,7 +568,7 @@ pub fn LayoutNode::set_padding_right(
   value : Double,
 ) -> LayoutNode {
   let p = self.style.padding
-  self.style.padding = {
+  self.own_style().padding = {
     top: p.top,
     right: @types.Length(value),
     bottom: p.bottom,
@@ -585,7 +585,7 @@ pub fn LayoutNode::set_padding_bottom(
   value : Double,
 ) -> LayoutNode {
   let p = self.style.padding
-  self.style.padding = {
+  self.own_style().padding = {
     top: p.top,
     right: p.right,
     bottom: @types.Length(value),
@@ -602,7 +602,7 @@ pub fn LayoutNode::set_padding_left(
   value : Double,
 ) -> LayoutNode {
   let p = self.style.padding
-  self.style.padding = {
+  self.own_style().padding = {
     top: p.top,
     right: p.right,
     bottom: p.bottom,
@@ -619,7 +619,7 @@ pub fn LayoutNode::set_padding_left(
 ///|
 /// Set all border widths
 pub fn LayoutNode::set_border(self : LayoutNode, value : Double) -> LayoutNode {
-  self.style.border = @types.Rect::all(@types.Length(value))
+  self.own_style().border = @types.Rect::all(@types.Length(value))
   self.mark_dirty()
   self
 }

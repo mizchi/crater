@@ -825,13 +825,11 @@ fn ensure_space_separator(buf : StringBuilder) -> Unit {
   if s.is_empty() {
     return
   }
-  // Check if last char is whitespace
-  let chars = s.to_array()
-  if chars.length() > 0 {
-    let last = chars[chars.length() - 1]
-    if last != ' ' && last != '\t' && last != '\n' && last != '\r' {
-      buf.write_char(' ')
-    }
+  // Check if last char is whitespace. Look at the last code unit only: this runs
+  // for every element, so it must not walk the text collected so far.
+  let last = s[s.length() - 1]
+  if last != ' ' && last != '\t' && last != '\n' && last != '\r' {
+    buf.write_char(' ')
   }
 }
 

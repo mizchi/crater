@@ -99,8 +99,12 @@ fn Browser::build_dynamic_layout_tree(
       collect_changed_seed_uids(node, prev_by_uid, seeds)
       prev.reconcile_from(node, prev.flow_dirty_uids(seeds), vw, vh)
     }
-    // First dynamic render (or a reset baseline): nothing to reconcile against.
-    _ => @layout.LayoutTree::from_node(node, vw, vh)
+    // First dynamic render (or a reset baseline): nothing to reconcile against,
+    // and nothing of an earlier page to keep.
+    _ => {
+      @layout.clear_reusable_layouts()
+      @layout.LayoutTree::from_node(node, vw, vh)
+    }
   }
   self.incremental_prev_tree = Some(tree)
   self.incremental_prev_node = Some(node)

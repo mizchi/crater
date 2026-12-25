@@ -79,6 +79,7 @@ crater-browser --dark --no-color https://example.com
 - `--dark`: start with `prefers-color-scheme: dark`
 - `--no-color`: disable ANSI color output
 - `--width=N`: override viewport width in terminal columns
+- `--css-report`: list unsupported CSS in the page's external stylesheets, after the page or on leaving the interactive view (no effect with `--json` and `--aom`, which do not load them)
 
 ## Interactive Key Bindings
 

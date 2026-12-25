@@ -16,6 +16,27 @@ async test "native fetch preserves InvalidUrl for malformed requests" {
 }
 
 ///|
+#cfg(target="js")
+async test "fetch returns the body unchanged" {
+  // Characters outside the BMP used to shift the end of the body, dropping as
+  // many trailing code units as there were such characters.
+  let body = "\u{1F389}\u{1F389}\u{1F389} \"q\" C:\\new\\tab\t\u{8}\u{c}\u{1} end\\"
+  let url = "data:text/plain;charset=utf-8," + js_encode_uri_component(body)
+  let response = fetch(url)
+  assert_eq(response.body, body)
+  assert_eq(response.status, 200)
+  assert_eq(
+    response.headers.get("content-type"),
+    Some("text/plain;charset=utf-8"),
+  )
+}
+
+///|
+#cfg(target="js")
+extern "js" fn js_encode_uri_component(s : String) -> String =
+  #| (s) => encodeURIComponent(s)
+
+///|
 fn capture_error(f : () -> Unit raise HttpError) -> HttpError? {
   f() catch {
     err => return Some(err)

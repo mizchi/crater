@@ -479,8 +479,14 @@ fn serialize_node_to_snapshot_html(
       }
       match dom.get_children(node_id) {
         Ok(children) =>
-          for child in children {
-            serialize_node_to_snapshot_html(dom, child, buf)
+          if tag.to_lower() == "style" {
+            write_style_children(dom, children, buf, child => {
+              serialize_node_to_snapshot_html(dom, child, buf)
+            })
+          } else {
+            for child in children {
+              serialize_node_to_snapshot_html(dom, child, buf)
+            }
           }
         Err(_) => ()
       }
@@ -561,14 +567,75 @@ fn serialize_node_to_html_in_context(
         Ok(Some(_)) => Some(node_id)
         _ => shadow_host
       }
-      for child in dom.get_composed_children(node_id, shadow_host~) {
-        serialize_node_to_html_in_context(dom, child, buf, child_shadow_host)
+      let children = dom.get_composed_children(node_id, shadow_host~)
+      if tag.to_lower() == "style" {
+        write_style_children(dom, children, buf, child => {
+          serialize_node_to_html_in_context(dom, child, buf, child_shadow_host)
+        })
+      } else {
+        for child in children {
+          serialize_node_to_html_in_context(dom, child, buf, child_shadow_host)
+        }
       }
       buf.write_string("</")
       buf.write_string(tag)
       buf.write_char('>')
     }
   }
+}
+
+///|
+/// Write the children of a `<style>` element. CSS is raw text in HTML: parsers do
+/// not decode entities in it, so `a > b` must not become `a &gt; b`. Text nodes
+/// next to each other are written as one text, which they are for a parser.
+fn write_style_children(
+  dom : @dom.DomTree,
+  children : Array[@dom.NodeId],
+  buf : StringBuilder,
+  write_other : (@dom.NodeId) -> Unit,
+) -> Unit {
+  let css = StringBuilder()
+  for child in children {
+    match dom.get_node_info(child) {
+      Ok({ node_type: @dom.Text, node_value, .. }) =>
+        css.write_string(node_value)
+      _ => {
+        write_css_text(css.to_string(), buf)
+        css.reset()
+        write_other(child)
+      }
+    }
+  }
+  write_css_text(css.to_string(), buf)
+}
+
+///|
+/// Write CSS as it is, except for a `<` that would be taken for a tag when the
+/// page is loaded again: that of an end tag, which could end the style element or
+/// the page, and that of a page section, which is found by searching for its tag.
+/// These only make sense in CSS strings and comments, where `\3c ` is a `<` too.
+fn write_css_text(css : String, buf : StringBuilder) -> Unit {
+  let mut start = 0
+  for i in 0..<css.length() {
+    if css[i] == '<' && starts_tag_name(css, i + 1) {
+      buf.write_string(css.unsafe_substring(start~, end=i))
+      buf.write_string("\\3c ")
+      start = i + 1
+    }
+  }
+  buf.write_string(css.unsafe_substring(start~, end=css.length()))
+}
+
+///|
+/// Whether `css` continues at `start` like the rest of a tag that
+/// `write_css_text` escapes.
+fn starts_tag_name(css : String, start : Int32) -> Bool {
+  if start < css.length() && css[start] == '/' {
+    return true
+  }
+  start + 4 <= css.length() &&
+  css.unsafe_substring(start~, end=start + 4).to_lower()
+  is ("html" | "head" | "body")
 }
 
 ///|

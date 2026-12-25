@@ -436,3 +436,48 @@ test "parse_document preserves whitespace between inline siblings" {
     None => inspect(false, content="body should exist")
   }
 }
+
+///|
+test "extract_stylesheet_links keeps document order across tag spellings" {
+  let html =
+    #|<head><link rel="icon" href="/i.png"><LINK rel="stylesheet" href="/a.css">
+    #|<link rel="stylesheet" href='/b.css'><link rel="preload" href="/f.woff2">
+    #|<LINK href=/c.css rel=stylesheet><link href="/d.css" rel="stylesheet"></head>
+    #|<p>text</p><link rel="stylesheet" href="/e.css">
+  debug_inspect(
+    @html.extract_stylesheet_links(html),
+    content=(
+      #|["/a.css", "/b.css", "/c.css", "/d.css", "/e.css"]
+    ),
+  )
+}
+
+///|
+test "extract_stylesheet_links stops at an unterminated tag" {
+  debug_inspect(
+    @html.extract_stylesheet_links(
+      "<link rel=stylesheet href=\"/a.css\"><link rel=stylesheet href=\"/b.css\"",
+    ),
+    content=(
+      #|["/a.css"]
+    ),
+  )
+}
+
+///|
+test "contains_ignore_ascii_case finds a lowercase needle in any case" {
+  debug_inspect(
+    [
+      @html.contains_ignore_ascii_case("a<NoScript>b", "<noscript"),
+      @html.contains_ignore_ascii_case("<noscript", "<noscript"),
+      @html.contains_ignore_ascii_case("<<noscript", "<noscript"),
+      @html.contains_ignore_ascii_case("<noscrip", "<noscript"),
+      @html.contains_ignore_ascii_case("", "<noscript"),
+      // U+212A lowercases to an ASCII k, but not in ASCII.
+      @html.contains_ignore_ascii_case("lin\u{212A}", "link"),
+    ],
+    content=(
+      #|[true, true, true, false, false, false]
+    ),
+  )
+}

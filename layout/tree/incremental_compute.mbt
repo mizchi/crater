@@ -260,7 +260,9 @@ pub fn compute_node(
     })
   }
 
-  let result = @dispatch.compute(immutable_node, ctx, make_cached_dispatch())
+  let result = @node.with_default_dispatch(() => {
+    @dispatch.compute(immutable_node, ctx, make_cached_dispatch())
+  })
 
   // Cache the result
   node.cached_layout = Some({ constraint: constraint.to_key(), result, })
@@ -355,6 +357,25 @@ fn cached_dispatch(
 }
 
 ///|
+/// Drop the cached intrinsic sizes of every node that has to be laid out again.
+///
+/// An intrinsic size covers the whole subtree, so a change invalidates it for the
+/// changed node and for all of its ancestors. `mark_dirty` only clears the changed
+/// node; ancestors are the `children_dirty` ones. Nodes of a freshly built tree
+/// all start dirty, which also covers a uid that an earlier page already used.
+fn invalidate_stale_intrinsic_sizes(tree : LayoutTree) -> Unit {
+  if !tree.root.needs_layout() {
+    return
+  }
+  tree.node_map.each(fn(uid, node) {
+    if node.dirty || node.children_dirty {
+      @dispatch.clear_intrinsic_cache_for_node(uid)
+    }
+  })
+  @dispatch.clear_block_intrinsic_caches()
+}
+
+///|
 /// Check if all children's cached sizes match the given layout's children sizes
 /// Returns true if sizes match AND no children are dirty
 /// (dirty children might compute to different sizes)
@@ -431,6 +452,9 @@ pub fn compute_tree_incremental(
   // This is a major optimization: O(1) instead of O(n) tree traversal
   layout_node_cache_map.val = tree.node_map
 
+  // 1b. Drop intrinsic sizes that may describe old content.
+  invalidate_stale_intrinsic_sizes(tree)
+
   // 2. Set up global stats reference
   global_cache_stats.val = Some(stats)
 
@@ -466,8 +490,16 @@ pub fn compute_tree_incremental(
     @layout_types.Definite,
     tree.viewport_width,
     Some(tree.viewport_height),
+    viewport_width=tree.viewport_width,
+    viewport_height=tree.viewport_height,
   )
+  let misses_before = stats.cache_misses
   let result = compute_node(tree.root, constraint, stats)
+  // Unless the root came from its cache, the intrinsic sizes now describe the
+  // node it was converted to.
+  if stats.cache_misses > misses_before && tree.root.source is Some(root) {
+    @dispatch.note_sized_tree(root, tree.viewport_width, tree.viewport_height)
+  }
 
   // 5. Restore original dispatcher and clean up
   match original_dispatcher {
