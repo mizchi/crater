@@ -4205,6 +4205,10 @@ extern "js" fn js_evaluate_expression(
   #|           const { mode: _mode, ...rest } = reqOptions;
   #|           reqOptions = rest;
   #|         }
+  #|         // `credentials: "omit"` sends no stored cookies or credentials and
+  #|         // ignores the cookies of the response. Headers that the caller
+  #|         // set itself still go out.
+  #|         const omitCredentials = reqOptions.credentials === 'omit';
   #|         const headers = new Headers(reqOptions.headers || {});
   #|         if (!headers.has('User-Agent') && globalThis.navigator && globalThis.navigator.userAgent) {
   #|           headers.set('User-Agent', String(globalThis.navigator.userAgent));
@@ -4214,7 +4218,7 @@ extern "js" fn js_evaluate_expression(
   #|         }
   #|         // Attach partition cookies via the MoonBit-side bridge. Caller-set
   #|         // Cookie header wins; missing bridge or empty jar is a no-op.
-  #|         if (!isNavigation && !headers.has('Cookie') && typeof globalThis.__bidiResolveCookies === 'function') {
+  #|         if (!omitCredentials && !isNavigation && !headers.has('Cookie') && typeof globalThis.__bidiResolveCookies === 'function') {
   #|           try {
   #|             const cookieHeader = globalThis.__bidiResolveCookies(resolvedUrl);
   #|             if (cookieHeader && cookieHeader.length > 0) {
@@ -4225,6 +4229,7 @@ extern "js" fn js_evaluate_expression(
   #|         // Attach partition Authorization header if registered for
   #|         // this origin and caller has not already supplied one.
   #|         if (
+  #|           !omitCredentials &&
   #|           typeof globalThis.__bidiResolveAuth === 'function' &&
   #|           !headers.has('Authorization')
   #|         ) {
@@ -4251,6 +4256,7 @@ extern "js" fn js_evaluate_expression(
   #|         globalThis.__activeNetworkRequests++;
   #|         notifyNetworkChange();
   #|         const captureInboundSetCookies = (response) => {
+  #|           if (omitCredentials) return;
   #|           try {
   #|             if (!response || !response.headers) return;
   #|             let values = [];
@@ -4293,7 +4299,7 @@ extern "js" fn js_evaluate_expression(
   #|           if (!wwwAuth || !wwwAuth.startsWith('Digest ')) return response;
   #|           // Caller-supplied (or __bidiResolveAuth-supplied) Authorization
   #|           // wins. We only step in when no Authorization was attached.
-  #|           if (headers.has('Authorization')) return response;
+  #|           if (omitCredentials || headers.has('Authorization')) return response;
   #|           if (typeof globalThis.__bidiResolveCredentials !== 'function') return response;
   #|           let creds;
   #|           try { creds = globalThis.__bidiResolveCredentials(resolvedUrl); } catch (_e) { return response; }
