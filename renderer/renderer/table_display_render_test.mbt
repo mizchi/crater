@@ -209,6 +209,64 @@ test "table cells ignore min-height and keep the inset of absolute children" {
 }
 
 ///|
+test "absolute children of table cells are placed against the cell" {
+  fn placed(cell_style : String, content : String, inset : String) -> String {
+    table_probe(
+      "<!DOCTYPE html><style>body { margin: 0; } td { padding: 0; } #abs { position: absolute; width: 10px; height: 10px; }</style><table cellspacing=\"0\"><tr><td id=\"cell\" style=\"position:relative;\{cell_style}\">\{content}<div id=\"abs\" style=\"\{inset}\"></div></td><td><div style=\"width:10px;height:90px\"></div></td></tr></table>",
+      ["td#cell", "div#flow", "div#abs"],
+    )
+  }
+
+  let flow = "<div id=\"flow\" style=\"width:20px;height:20px\"></div>"
+  for cell_style in ["", "height:50px"] {
+    // The row is 90px tall; `vertical-align` centers only the content.
+    assert_eq(
+      placed(cell_style, flow, "top:5px"),
+      "td#cell: 0 h=90, div#flow: 35 h=20, div#abs: 5 h=10",
+    )
+    assert_eq(
+      placed(cell_style, flow, "bottom:5px"),
+      "td#cell: 0 h=90, div#flow: 35 h=20, div#abs: 75 h=10",
+    )
+    assert_eq(
+      placed(cell_style, "", "bottom:5px"),
+      "td#cell: 0 h=90, div#abs: 75 h=10",
+    )
+  }
+  inspect(
+    placed("height:90px", flow, "top:50%"),
+    content=(
+      #|td#cell: 0 h=90, div#flow: 35 h=20, div#abs: 45 h=10
+    ),
+  )
+  inspect(
+    placed("height:90px", flow, "bottom:10%"),
+    content=(
+      #|td#cell: 0 h=90, div#flow: 35 h=20, div#abs: 71 h=10
+    ),
+  )
+  inspect(
+    placed("height:90px", flow, "top:5px;bottom:5px;height:auto"),
+    content=(
+      #|td#cell: 0 h=90, div#flow: 35 h=20, div#abs: 5 h=80
+    ),
+  )
+  // They do not make the cell taller, whatever the content is.
+  inspect(
+    placed("height:90px", flow, "top:200px"),
+    content=(
+      #|td#cell: 0 h=90, div#flow: 35 h=20, div#abs: 200 h=10
+    ),
+  )
+  inspect(
+    placed("height:90px", "text", "top:200px;height:100%"),
+    content=(
+      #|td#cell: 0 h=90, div#abs: 200 h=90
+    ),
+  )
+}
+
+///|
 test "table default border-spacing applies to both axes" {
   inspect(
     table_probe(
@@ -253,6 +311,75 @@ test "tables do not inherit the font size in quirks mode" {
     em_box("", "class=\"mono\""),
     content=(
       #|div#em: 0 h=13
+    ),
+  )
+}
+
+///|
+test "monospace size keywords resolve before lengths relative to the font" {
+  fn em_box(style : String, sheet : String) -> String {
+    table_probe(
+      "<!DOCTYPE html><style>body { margin: 0; } \{sheet}</style><div id=\"em\" style=\"\{style}\">x</div>",
+      ["div#em"],
+    )
+  }
+
+  // One em is 13px, in either order and from either source.
+  inspect(
+    em_box(
+      "", "div { font-size: medium; font-family: monospace; height: 2em; }",
+    ),
+    content=(
+      #|div#em: 0 h=26
+    ),
+  )
+  inspect(
+    em_box("font-size:medium;font-family:monospace;height:2em", ""),
+    content=(
+      #|div#em: 0 h=26
+    ),
+  )
+  inspect(
+    em_box("height:2em", "div { font-family: monospace; font-size: medium; }"),
+    content=(
+      #|div#em: 0 h=26
+    ),
+  )
+  // Relative line heights follow the font size, absolute ones do not.
+  inspect(
+    em_box(
+      "", "div { font: 20px monospace; font-size: medium; line-height: 2; }",
+    ),
+    content=(
+      #|div#em: 0 h=26
+    ),
+  )
+  inspect(
+    em_box(
+      "", "div { line-height: 20px; font-size: medium; font-family: monospace; }",
+    ),
+    content=(
+      #|div#em: 0 h=20
+    ),
+  )
+  // A length that overrides the keyword keeps its value.
+  inspect(
+    em_box("height:1em", "div { font-size: medium; font: 20px monospace; }"),
+    content=(
+      #|div#em: 0 h=20
+    ),
+  )
+  inspect(
+    em_box("font:20px monospace;height:1em", "div { font-size: medium; }"),
+    content=(
+      #|div#em: 0 h=20
+    ),
+  )
+  // Other families use 16px.
+  inspect(
+    em_box("height:1em", "div { font-size: medium; font-family: serif; }"),
+    content=(
+      #|div#em: 0 h=16
     ),
   )
 }

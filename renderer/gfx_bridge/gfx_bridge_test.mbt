@@ -241,3 +241,52 @@ test "border radius lowers the background as a rounded fill" {
     ),
   )
 }
+
+///|
+test "overflow clips keep the pixels whose center is inside the padding box" {
+  fn child_region(x : Double, border : Double) -> String {
+    let child = fill_node(
+      "child",
+      -20.0,
+      -20.0,
+      60.0,
+      60.0,
+      @types.Color::rgb(255, 0, 0),
+      [],
+    )
+    let root = fill_node(
+      "root",
+      x,
+      x,
+      10.0,
+      10.0,
+      @types.Color::transparent(),
+      [child],
+    )
+    let root = {
+      ..root,
+      overflow_x: @types.Hidden,
+      overflow_y: @types.Hidden,
+      paint: {
+        ..root.paint,
+        border_top_width: border,
+        border_right_width: border,
+        border_bottom_width: border,
+        border_left_width: border,
+      },
+    }
+    let commands = @gfx_bridge.collect_paint_commands(
+      test_frame(100, 100),
+      root,
+    )
+    let region = commands[commands.length() - 1].dst_regions[0]
+    "\{region.x},\{region.y} \{region.width}x\{region.height}"
+  }
+
+  inspect(child_region(0.0, 0.0), content="0,0 10x10")
+  // The padding box ends at 9.75, past the center of the last pixel.
+  inspect(child_region(0.0, 0.25), content="0,0 10x10")
+  inspect(child_region(0.0, 2.0), content="2,2 6x6")
+  inspect(child_region(3.4, 0.0), content="3,3 10x10")
+  inspect(child_region(3.4, 0.75), content="4,4 9x9")
+}

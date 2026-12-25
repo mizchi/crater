@@ -907,6 +907,33 @@ test "svg_viewbox_auto_size_ignores_its_children" {
 }
 
 ///|
+test "svg_viewbox_auto_size_keeps_its_text" {
+  // Only the children paint text, so an SVG with text must keep them.
+  fn collect_text(layout : @layout_types.Layout, out : Array[String]) -> Unit {
+    if layout.text is Some(text) && !text.trim().is_empty() {
+      out.push(text.trim().to_owned())
+    }
+    for child in layout.children {
+      collect_text(child, out)
+    }
+  }
+
+  for
+    children in [
+      "<text x=\"10\" y=\"45\">label</text>", "<g><path d=\"M0 0h9v9z\"/><text y=\"45\"><tspan>label</tspan></text></g>",
+      "<foreignObject width=\"200\" height=\"80\"><div>label</div></foreignObject>",
+    ] {
+    let html_str = "<!DOCTYPE html><style>text { font-size: 40px; }</style><svg viewBox=\"0 0 200 80\">\{children}</svg>"
+    let texts : Array[String] = []
+    collect_text(
+      @renderer.render(html_str, @renderer.RenderContext::default()),
+      texts,
+    )
+    assert_eq(texts, ["label"], msg=children)
+  }
+}
+
+///|
 test "svg_root_with_css_size_keeps_svg_children" {
   let html_str =
     #|<!DOCTYPE html>
