@@ -27,7 +27,7 @@ priv struct NormalizedShadowSourceHtml {
 
 ///|
 fn is_html_attr_whitespace(c : Char) -> Bool {
-  c == ' ' || c == '\n' || c == '\r' || c == '\t'
+  c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '\u{0C}'
 }
 
 ///|
@@ -99,39 +99,95 @@ fn parse_html_attributes(raw : String) -> Array[(String, String)] {
 /// Whether the tag `needle` (`<name` or `</name`, in lower case) stands at `at`.
 fn source_tag_at(lower : String, needle : String, at : Int32) -> Bool {
   let end = at + needle.length()
-  guard end < lower.length() && lower[at:end] == needle[:] else { return false }
+  guard end < lower.length() && lower[at:].has_prefix(needle) else {
+    return false
+  }
   let next = char_at(lower, end)
   next == '>' || next == '/' || is_html_attr_whitespace(next)
 }
 
 ///|
-/// Find the tag `needle` from `from` on. Comments, scripts and style sheets are
-/// passed over: what looks like a tag in them is text.
-fn find_source_tag(lower : String, needle : String, from : Int32) -> Int32? {
-  let mut at = from
-  while at < lower.length() {
-    guard lower[at:].find("<") is Some(offset) else { return None }
-    at = at + offset
-    if source_tag_at(lower, needle, at) {
+/// The position of the `>` that ends the tag at `start`. One in a quoted
+/// attribute value does not end it.
+fn source_tag_end(source : String, start : Int32) -> Int32? {
+  let mut at = start
+  let mut value_follows = false
+  while at < source.length() {
+    let c = char_at(source, at)
+    if c == '>' {
       return Some(at)
     }
-    let end_mark = if lower[at:].has_prefix("<!--") {
-      "-->"
-    } else if source_tag_at(lower, "<script", at) {
-      "</script"
-    } else if source_tag_at(lower, "<style", at) {
-      "</style"
-    } else {
+    if value_follows && (c == '"' || c == '\'') {
       at = at + 1
-      continue
+      while at < source.length() && char_at(source, at) != c {
+        at = at + 1
+      }
+      value_follows = false
+    } else if c == '=' {
+      value_follows = true
+    } else if !is_html_attr_whitespace(c) {
+      value_follows = false
     }
-    guard lower[at:].find(end_mark) is Some(length) else { return None }
-    at = at + length + end_mark.length()
+    at = at + 1
   }
   None
 }
 
 ///|
+/// Find the tag `needle` from `from` on. Comments, scripts, style sheets and
+/// attribute values are passed over: what looks like a tag in them is text.
+fn find_source_tag(lower : String, needle : String, from : Int32) -> Int32? {
+  let mut at = from
+  while lower[at:].find("<") is Some(offset) {
+    at = at + offset
+    if source_tag_at(lower, needle, at) {
+      return Some(at)
+    }
+    if lower[at:].has_prefix("<!--") {
+      guard lower[at:].find("-->") is Some(length) else { return None }
+      at = at + length + 3
+      continue
+    }
+    if !(lower[at + 1:] is ['a'..<='z', ..] ||
+      lower[at + 1:] is ['/', 'a'..<='z', ..]) {
+      at = at + 1
+      continue
+    }
+    guard source_tag_end(lower, at) is Some(tag_end) else { return None }
+    let raw_text_end = if source_tag_at(lower, "<script", at) {
+      "</script"
+    } else if source_tag_at(lower, "<style", at) {
+      "</style"
+    } else {
+      ""
+    }
+    at = tag_end + 1
+    if raw_text_end != "" {
+      guard find_raw_text_end(lower, raw_text_end, at) is Some(end) else {
+        return None
+      }
+      at = end
+    }
+  }
+  None
+}
+
+///|
+fn find_raw_text_end(lower : String, end_tag : String, from : Int32) -> Int32? {
+  let mut at = from
+  while lower[at:].find(end_tag) is Some(offset) {
+    at = at + offset
+    if source_tag_at(lower, end_tag, at) {
+      return Some(at)
+    }
+    at = at + end_tag.length()
+  }
+  None
+}
+
+///|
+/// The attributes and the content of the first `tag` element. Its end tag can be
+/// left out: a head then goes on to the body, anything else to the end.
 fn extract_source_html_fragment(
   html : String,
   lower : String,
@@ -141,22 +197,18 @@ fn extract_source_html_fragment(
   guard find_source_tag(lower, open_needle, 0) is Some(start) else {
     return None
   }
-  let mut open_end = start
-  while open_end < html.length() && char_at(html, open_end) != '>' {
-    open_end = open_end + 1
-  }
-  if open_end >= html.length() {
-    return None
-  }
+  guard source_tag_end(html, start) is Some(open_end) else { return None }
   let attr_source = html
     .unsafe_substring(start=start + open_needle.length(), end=open_end)
     .trim()
     .to_owned()
-  let inner_html = match find_source_tag(lower, "</" + tag, open_end + 1) {
-    Some(close_start) =>
-      html.unsafe_substring(start=open_end + 1, end=close_start)
-    None => ""
+  let end = match find_source_tag(lower, "</" + tag, open_end + 1) {
+    Some(end) => end
+    None if tag == "head" =>
+      find_source_tag(lower, "<body", open_end + 1).unwrap_or(open_end + 1)
+    None => html.length()
   }
+  let inner_html = html.unsafe_substring(start=open_end + 1, end~)
   Some({ attrs: parse_html_attributes(attr_source), inner_html, })
 }
 

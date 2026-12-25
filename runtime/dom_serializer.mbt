@@ -651,19 +651,32 @@ fn write_style_children(
 
 ///|
 /// Write the text of a `<script>` element as it is: like CSS it is raw text in
-/// HTML, so `a < b` must not become `a &lt; b`.
+/// HTML, so `a < b` must not become `a &lt; b`. Only an end tag, which would end
+/// the script when the page is loaded again, becomes `<\/script`: in the strings
+/// of JavaScript and JSON, where such text makes sense, `\/` is a `/` too.
 fn write_script_children(
   dom : @dom.DomTree,
   children : Array[@dom.NodeId],
   buf : StringBuilder,
 ) -> Unit {
+  let text = StringBuilder()
   for child in children {
-    match dom.get_node_info(child) {
-      Ok({ node_type: @dom.Text, node_value, .. }) =>
-        buf.write_string(node_value)
-      _ => ()
+    if dom.get_node_info(child) is Ok({ node_type: @dom.Text, node_value, .. }) {
+      text.write_string(node_value)
     }
   }
+  let code = text.to_string()
+  let mut start = 0
+  for i in 0..<code.length() {
+    if code[i] == '<' &&
+      i + 8 <= code.length() &&
+      code.unsafe_substring(start=i + 1, end=i + 8).to_lower() == "/script" {
+      buf.write_string(code.unsafe_substring(start~, end=i))
+      buf.write_string("<\\")
+      start = i + 1
+    }
+  }
+  buf.write_string(code.unsafe_substring(start~, end=code.length()))
 }
 
 ///|
