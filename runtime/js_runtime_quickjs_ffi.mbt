@@ -2630,16 +2630,18 @@ extern "js" fn quickjs_execute_with_mock_dom(
   #|           for (const attr of attrs) {
   #|             try { el.setAttribute(attr.name, attr.value); } catch (e) {}
   #|           }
+  #|           // A script that is parsed into existing nodes never runs.
+  #|           if (lower === 'script') el._alreadyStarted = true;
   #|           current.appendChild(el);
-  #|           if (lower === 'style' && !selfClosing) {
-  #|             // CSS is raw text up to the end tag: '<percentage>' in it is no
-  #|             // element, and '&amp;' is no entity.
-  #|             const endTagRe = /<\\/style[\\s\\/>]/gi;
+  #|           if ((lower === 'style' || lower === 'script') && !selfClosing) {
+  #|             // CSS and scripts are raw text up to the end tag: '<percentage>'
+  #|             // in them is no element, and '&amp;' is no entity.
+  #|             const endTagRe = lower === 'style' ? /<\\/style[\\s\\/>]/gi : /<\\/script[\\s\\/>]/gi;
   #|             endTagRe.lastIndex = tokenRe.lastIndex;
   #|             const endTag = endTagRe.exec(source);
   #|             const end = endTag ? endTag.index : source.length;
-  #|             const css = source.slice(tokenRe.lastIndex, end);
-  #|             if (css !== '') el.appendChild(doc.createTextNode(css));
+  #|             const raw = source.slice(tokenRe.lastIndex, end);
+  #|             if (raw !== '') el.appendChild(doc.createTextNode(raw));
   #|             tokenRe.lastIndex = end;
   #|             continue;
   #|           }

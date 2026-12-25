@@ -370,3 +370,41 @@ test "V8+Snapshot: snapshot-initialized runtime matches eval-initialized" {
   assert_true(r_snap.success)
   assert_eq(r_snap.value, r_eval.value)
 }
+
+///|
+test "V8+FullDOM: changes reach the head, the body and a shadow root of a given DOM" {
+  let dom = @dom.DomTree::new()
+  let html = dom.create_element("html")
+  let head = dom.create_element("head")
+  let title = dom.create_element("title")
+  let body = dom.create_element("body")
+  let host = dom.create_element("div")
+  let _ = dom.append_child(dom.get_document(), html)
+  let _ = dom.append_child(html, head)
+  let _ = dom.append_child(head, title)
+  let _ = dom.append_child(html, body)
+  let _ = dom.append_child(body, host)
+  let shadow = dom
+    .attach_shadow_with_init(host, @dom.ShadowRootInit::new(mode="open"))
+    .unwrap()
+  let inner = dom.create_element("b")
+  let _ = dom.append_child(shadow, inner)
+  let code =
+    #|document.head.appendChild(document.createElement('meta'));
+    #|document.body.appendChild(document.createElement('p'));
+    #|document.body.firstChild.shadowRoot.firstChild.setAttribute('class', 'x');
+    #|return 'ok';
+  // The second runtime starts on the DOM that the first one changed.
+  for _ in 0..<2 {
+    let rt = V8JsRuntime::new_with_mock_dom(full_mock_dom_js())
+    rt.init()
+    let result = rt.execute(0, dom, code, @js.ImmediateFlush)
+    inspect(result.value, content="ok")
+  }
+  inspect(
+    @js.serialize_dom_to_html(dom),
+    content=(
+      #|<html><head><title></title><meta><meta></head><body><div><b class="x"></b></div><p></p><p></p></body></html>
+    ),
+  )
+}
